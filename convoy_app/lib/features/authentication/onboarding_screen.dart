@@ -33,20 +33,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _OnboardingPage(
       icon: CupertinoIcons.person_3,
       title: 'Plan the drive together',
-      message:
-          'Create a convoy, choose a destination, and add the stops everyone should see.',
+      message: 'Create a club, share a handle, and invite the people you drive with.',
     ),
     _OnboardingPage(
       icon: CupertinoIcons.map,
-      title: 'See your group on the map',
-      message:
-          'Follow members, speed, and the route from one shared map while you travel.',
+      title: 'See events on the map',
+      message: 'Car meets and drives show on one map. Plan a route or pick a spot to gather.',
     ),
     _OnboardingPage(
       icon: CupertinoIcons.mic,
-      title: 'Talk while you drive',
-      message:
-          'Use push-to-talk, and get ideas for food, fuel, and rest stops along the way.',
+      title: 'Talk from the map',
+      message: 'The mic stays on the map. Hold it to talk, or tap it to leave the channel open.',
     ),
   ];
 
@@ -122,9 +119,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const SizedBox(height: 12),
                         Text(
                           page.message,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(color: AppColors.textSecondary),
                           textAlign: TextAlign.center,
                         ),
                       ],

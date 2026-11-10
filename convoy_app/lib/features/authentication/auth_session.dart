@@ -6,11 +6,15 @@ class UserAccount {
     required this.id,
     required this.name,
     required this.email,
+    required this.username,
+    this.photoPath,
   });
 
   final String id;
   final String name;
   final String email;
+  final String username;
+  final String? photoPath;
 }
 
 // MOCK DATA ONLY — Replace with backend integration in a later phase.
@@ -24,6 +28,19 @@ String displayNameFromEmail(String email) {
     return 'Driver';
   }
   return raw[0].toUpperCase() + raw.substring(1);
+}
+
+// "june@example.com" -> "june". Used as the invite username.
+String usernameFromEmail(String email) {
+  final raw = email.split('@').first.trim().toLowerCase();
+  final cleaned = raw.replaceAll(RegExp(r'[^a-z0-9_]'), '');
+  if (cleaned.length < 3) {
+    return 'driver';
+  }
+  if (cleaned.length > 20) {
+    return cleaned.substring(0, 20);
+  }
+  return cleaned;
 }
 
 // Remembers who is logged in while the app is open.
@@ -46,10 +63,24 @@ class AuthSession extends Notifier<UserAccount?> {
     if (user == null) {
       return;
     }
+    _replace(user, name: name.trim());
+  }
+
+  void updatePhoto(String? photoPath) {
+    final user = state;
+    if (user == null) {
+      return;
+    }
+    _replace(user, photoPath: photoPath);
+  }
+
+  void _replace(UserAccount user, {String? name, String? photoPath}) {
     final updated = UserAccount(
       id: user.id,
-      name: name.trim(),
+      name: name ?? user.name,
       email: user.email,
+      username: user.username,
+      photoPath: photoPath ?? user.photoPath,
     );
     state = updated;
 

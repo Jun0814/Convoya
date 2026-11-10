@@ -1,7 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:convoy_app/core/theme/app_colors.dart';
+import 'package:convoy_app/features/authentication/auth_session.dart';
+import 'package:convoy_app/features/club/club_data.dart';
+import 'package:convoy_app/features/notification/notification_data.dart';
 
 // Bell icon. Shows how many notifications are still unread.
 class NotificationButton extends StatelessWidget {
@@ -23,79 +27,46 @@ class NotificationButton extends StatelessWidget {
   }
 }
 
-// One row in the notification list.
-class AppNotification {
-  AppNotification({
-    required this.id,
-    required this.title,
-    required this.message,
-    required this.timeAgo,
-    required this.isRead,
-  });
-
-  final String id;
-  final String title;
-  final String message;
-  final String timeAgo;
-  bool isRead;
-}
-
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-final List<AppNotification> mockNotifications = [
-  AppNotification(
-    id: 'n1',
-    title: 'Convoy is moving',
-    message: 'Aina started Weekend Drive. Open the live map to follow.',
-    timeAgo: '12 min ago',
-    isRead: false,
-  ),
-  AppNotification(
-    id: 'n2',
-    title: 'Daniel is behind',
-    message: 'Daniel Tan is about 2 km behind the group.',
-    timeAgo: '30 min ago',
-    isRead: false,
-  ),
-  AppNotification(
-    id: 'n3',
-    title: 'New trip plan',
-    message: 'Penang Food Trail was added for 22 Nov 2026.',
-    timeAgo: 'Yesterday',
-    isRead: true,
-  ),
-  AppNotification(
-    id: 'n4',
-    title: 'Welcome',
-    message: 'This demo uses sample data stored inside the app.',
-    timeAgo: '2 days ago',
-    isRead: true,
-  ),
-];
-
-int unreadNotificationCount() {
-  var count = 0;
-  for (final item in mockNotifications) {
-    if (!item.isRead) {
-      count = count + 1;
-    }
-  }
-  return count;
-}
-
-class NotificationScreen extends StatefulWidget {
+class NotificationScreen extends ConsumerStatefulWidget {
   const NotificationScreen({super.key});
 
   @override
-  State<NotificationScreen> createState() => _NotificationScreenState();
+  ConsumerState<NotificationScreen> createState() => _NotificationScreenState();
 }
 
-class _NotificationScreenState extends State<NotificationScreen> {
+class _NotificationScreenState extends ConsumerState<NotificationScreen> {
   void _markAllRead() {
     setState(() {
       for (final item in mockNotifications) {
         item.isRead = true;
       }
     });
+  }
+
+  String _message(AppNotification item) {
+    final inviteId = item.inviteId;
+    if (inviteId == null) {
+      return item.message;
+    }
+    final invite = findInviteById(inviteId);
+    if (invite == null) {
+      return item.message;
+    }
+    if (invite.status == 'accepted') {
+      return 'You joined ${invite.clubName}.';
+    }
+    if (invite.status == 'declined') {
+      return 'You declined the invite to ${invite.clubName}.';
+    }
+    return item.message;
+  }
+
+  bool _pending(AppNotification item) {
+    final inviteId = item.inviteId;
+    if (inviteId == null) {
+      return false;
+    }
+    return findInviteById(inviteId)?.status == 'pending';
   }
 
   @override
@@ -117,26 +88,72 @@ class _NotificationScreenState extends State<NotificationScreen> {
               itemCount: mockNotifications.length,
               itemBuilder: (context, index) {
                 final item = mockNotifications[index];
-                return ListTile(
+                final pending = _pending(item);
+                return InkWell(
                   onTap: () => setState(() => item.isRead = true),
-                  leading: Icon(
-                    item.isRead
-                        ? CupertinoIcons.bell
-                        : CupertinoIcons.bell_fill,
-                    color: item.isRead
-                        ? AppColors.textSecondary
-                        : AppColors.primary,
-                  ),
-                  title: Text(
-                    item.title,
-                    style: TextStyle(
-                      fontWeight: item.isRead
-                          ? FontWeight.w500
-                          : FontWeight.w700,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          item.isRead
+                              ? CupertinoIcons.bell
+                              : CupertinoIcons.bell_fill,
+                          color: item.isRead
+                              ? AppColors.textSecondary
+                              : AppColors.textPrimary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                style: TextStyle(
+                                  fontWeight: item.isRead
+                                      ? FontWeight.w500
+                                      : FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(_message(item)),
+                              const SizedBox(height: 2),
+                              Text(
+                                item.timeAgo,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              if (pending)
+                                Row(
+                                  children: [
+                                    TextButton(
+                                      onPressed: () {
+                                        final name =
+                                            ref
+                                                .read(authSessionProvider)
+                                                ?.name ??
+                                            'You';
+                                        acceptClubInvite(item.inviteId!, name);
+                                        setState(() => item.isRead = true);
+                                      },
+                                      child: const Text('Accept'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () {
+                                        declineClubInvite(item.inviteId!);
+                                        setState(() => item.isRead = true);
+                                      },
+                                      child: const Text('Decline'),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  subtitle: Text('${item.message}\n${item.timeAgo}'),
-                  isThreeLine: true,
                 );
               },
             ),

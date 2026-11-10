@@ -7,9 +7,12 @@ import 'package:convoy_app/app/app_constants.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
+import 'package:convoy_app/core/utils/pick_photo.dart';
 import 'package:convoy_app/core/widgets/confirm_dialog.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
+import 'package:convoy_app/features/profile/garage.dart';
+import 'package:convoy_app/features/profile/people.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -19,6 +22,14 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  Future<void> _changePhoto() async {
+    final path = await pickPhoto(context);
+    if (!mounted || path == null) {
+      return;
+    }
+    ref.read(authSessionProvider.notifier).updatePhoto(path);
+  }
+
   Future<void> _logout() async {
     final shouldLeave = await showConfirmDialog(
       context: context,
@@ -38,8 +49,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     showMessageDialog(
       context: context,
       title: AppConstants.appName,
-      message:
-          'Final year project demo. This version is the phone interface with sample data. The server, live GPS, and real voice chat come in a later phase.',
+      message: 'Final year project demo. Clubs, the map, and your garage use sample data stored on the phone. Live GPS and real voice come in a later phase.',
+    );
+  }
+
+  Future<void> _open(String route) async {
+    await pushAndRefresh(
+      context: context,
+      route: route,
+      onReturn: () => setState(() {}),
     );
   }
 
@@ -48,6 +66,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final user = ref.watch(authSessionProvider);
     final name = user?.name ?? 'Driver';
     final email = user?.email ?? '';
+    final username = user?.username ?? 'driver';
+    final carCount = mockCars.length;
+    final friendCount = mockFriends.length;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
@@ -56,44 +77,81 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           AppSpacing.page,
           12,
           AppSpacing.page,
-          MediaQuery.paddingOf(context).bottom + 12,
+          MediaQuery.paddingOf(context).bottom + 24,
         ),
         children: [
-          Center(child: MemberAvatar(name: name, radius: 40)),
+          Center(
+            child: GestureDetector(
+              onTap: _changePhoto,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  MemberAvatar(
+                    name: name,
+                    radius: 42,
+                    imagePath: user?.photoPath,
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black, width: 2),
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.camera_fill,
+                        size: 14,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           Text(
             name,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
+          Text(
+            '@$username',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 2),
           Text(
             email,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 10),
+          _ProfileTile(
+            icon: CupertinoIcons.car_detailed,
+            label: 'My cars',
+            subtitle: carCount == 1 ? '1 car' : '$carCount cars',
+            onTap: () => _open('/cars'),
+          ),
+          _ProfileTile(
+            icon: CupertinoIcons.person_2,
+            label: 'Friends',
+            subtitle: friendCount == 1 ? '1 friend' : '$friendCount friends',
+            onTap: () => _open('/friends'),
+          ),
           _ProfileTile(
             icon: CupertinoIcons.pencil,
             label: 'Edit profile',
-            onTap: () async {
-              await context.push('/edit-profile');
-              if (!mounted) {
-                return;
-              }
-              setState(() {});
-            },
+            onTap: () => _open('/edit-profile'),
           ),
           _ProfileTile(
             icon: CupertinoIcons.bell,
             label: 'Notifications',
-            onTap: () {
-              pushAndRefresh(
-                context: context,
-                route: '/notifications',
-                onReturn: () => setState(() {}),
-              );
-            },
+            onTap: () => _open('/notifications'),
           ),
           _ProfileTile(
             icon: CupertinoIcons.info,
@@ -119,20 +177,53 @@ class _ProfileTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.subtitle,
   });
 
   final IconData icon;
   final String label;
+  final String? subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: AppColors.primary),
-      title: Text(label),
-      trailing: const Icon(CupertinoIcons.chevron_right),
-      onTap: onTap,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                Icon(icon, color: AppColors.textPrimary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Icon(CupertinoIcons.chevron_right),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

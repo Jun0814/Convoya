@@ -18,18 +18,21 @@ Future<void> pushAndRefresh({
 
   final String? message;
   if (result == 'created') {
-    message = 'Convoy created';
+    message = 'Club created';
   } else if (result == 'joined') {
-    message = 'You joined the convoy';
-  } else if (result == 'planned') {
-    message = 'Trip saved';
+    message = 'You joined the club';
+  } else if (result == 'created-event') {
+    message = 'Event created';
+  } else if (result == 'deleted') {
+    message = 'Club deleted';
+  } else if (result == 'car') {
+    message = 'Car saved';
   } else {
     message = null;
   }
 
   if (message != null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }

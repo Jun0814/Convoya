@@ -15,8 +15,8 @@ class _Tab {
 
 const List<_Tab> _tabs = [
   _Tab(CupertinoIcons.house, 'Home'),
-  _Tab(CupertinoIcons.car_detailed, 'Convoys'),
-  _Tab(CupertinoIcons.map, 'Trips'),
+  _Tab(CupertinoIcons.person_3, 'Clubs'),
+  _Tab(CupertinoIcons.map, 'Maps'),
   _Tab(CupertinoIcons.person, 'Profile'),
 ];
 
@@ -220,9 +220,10 @@ class _BarBody extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (details) {
-        final index = (details.localPosition.dx / tabWidth)
-            .floor()
-            .clamp(0, _tabs.length - 1);
+        final index = (details.localPosition.dx / tabWidth).floor().clamp(
+          0,
+          _tabs.length - 1,
+        );
         onTapIndex(index);
       },
       onHorizontalDragStart: (details) {

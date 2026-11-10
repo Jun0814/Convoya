@@ -51,6 +51,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       id: const Uuid().v4(),
       name: _nameController.text.trim(),
       email: _emailController.text.trim(),
+      username: usernameFromEmail(_emailController.text.trim()),
     );
     mockRegisteredAccount = account;
     ref.read(authSessionProvider.notifier).signIn(account);

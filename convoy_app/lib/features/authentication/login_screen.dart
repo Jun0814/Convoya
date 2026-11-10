@@ -53,6 +53,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         id: 'local-user',
         name: displayNameFromEmail(email),
         email: email,
+        username: usernameFromEmail(email),
       );
     }
 
@@ -83,10 +84,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Log in',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
+                Text('Log in', style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 28),
                 CustomTextField(
                   controller: _emailController,

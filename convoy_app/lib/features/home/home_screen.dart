@@ -5,17 +5,17 @@ import 'package:go_router/go_router.dart';
 
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
+import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/utils/greeting.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
 import 'package:convoy_app/core/widgets/app_card.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/core/widgets/section_header.dart';
-import 'package:convoy_app/core/widgets/status_indicator.dart';
-import 'package:convoy_app/core/widgets/trip_card.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
-import 'package:convoy_app/features/convoy/convoy_screen.dart';
+import 'package:convoy_app/features/club/club_data.dart';
+import 'package:convoy_app/features/event/event_card.dart';
+import 'package:convoy_app/features/event/event_data.dart';
 import 'package:convoy_app/features/notification/notification_screen.dart';
-import 'package:convoy_app/features/trip/trip_screen.dart';
 
 class Activity {
   const Activity({
@@ -32,19 +32,19 @@ class Activity {
 // MOCK DATA ONLY — Replace with backend integration in a later phase.
 const List<Activity> mockActivities = [
   Activity(
-    title: 'Aina shared a stop: Jonker Street',
-    timeAgo: '20 min ago',
-    icon: CupertinoIcons.location,
-  ),
-  Activity(
-    title: 'Daniel joined Northern Road Trip',
-    timeAgo: '2 hours ago',
+    title: 'Hafiz invited you to Motor Drive Group',
+    timeAgo: '1 hour ago',
     icon: CupertinoIcons.person_add,
   ),
   Activity(
-    title: 'Weekend Drive is on the way to Melaka',
+    title: 'Sunset Espresso is on your map this Saturday',
     timeAgo: 'Today',
-    icon: CupertinoIcons.car_detailed,
+    icon: CupertinoIcons.calendar,
+  ),
+  Activity(
+    title: 'Roll To Mosque was published',
+    timeAgo: 'Yesterday',
+    icon: CupertinoIcons.map,
   ),
 ];
 
@@ -68,35 +68,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authSessionProvider);
     final name = user?.name ?? 'Driver';
-
-    Convoy? activeConvoy;
-    for (final convoy in mockConvoys) {
-      if (convoy.status == 'Active') {
-        activeConvoy = convoy;
-        break;
-      }
-    }
-
-    final List<Trip> upcoming = [];
-    for (final trip in mockTrips) {
-      if (trip.status == 'Upcoming') {
-        upcoming.add(trip);
-      }
-    }
+    final mine = myEvents();
+    final next = mine.isEmpty ? null : mine.first;
+    final later = mine.length <= 1 ? <AppEvent>[] : mine.sublist(1);
+    final clubs = memberClubs();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
-        actions: [
-          NotificationButton(onPressed: () => _push('/notifications')),
-        ],
+        actions: [NotificationButton(onPressed: () => _push('/notifications'))],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.page,
           4,
           AppSpacing.page,
-          MediaQuery.paddingOf(context).bottom + 12,
+          MediaQuery.paddingOf(context).bottom + 96,
         ),
         children: [
           Row(
@@ -121,57 +108,76 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               InkWell(
                 onTap: () => context.go('/profile'),
                 customBorder: const CircleBorder(),
-                child: MemberAvatar(name: name, radius: 26),
+                child: MemberAvatar(
+                  name: name,
+                  radius: 26,
+                  imagePath: user?.photoPath,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 20),
-          if (activeConvoy == null)
+          if (next == null)
             AppCard(
-              onTap: () => _push('/convoys/create'),
-              child: const Text('No active convoy. Tap here to create one.'),
+              onTap: () => _push('/maps/create'),
+              child: const Text(
+                'No events yet. Tap here to plan a meet or a drive.',
+              ),
             )
           else
-            _ActiveBanner(convoy: activeConvoy),
+            _NextEvent(event: next),
           const SizedBox(height: 22),
           SectionHeader(
-            title: 'Upcoming trips',
+            title: 'Your clubs',
             actionLabel: 'See all',
-            onAction: () => context.go('/trips'),
+            onAction: () => context.go('/clubs'),
           ),
           const SizedBox(height: 8),
-          if (upcoming.isEmpty)
+          if (clubs.isEmpty)
             Text(
-              'No upcoming trips yet.',
+              'You have not joined a club yet.',
               style: Theme.of(context).textTheme.bodyMedium,
             )
           else
+            for (final club in clubs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppCard(
+                  onTap: () => context.push('/club/${club.id}'),
+                  child: Text(club.name),
+                ),
+              ),
+          if (later.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            SectionHeader(
+              title: 'Also coming up',
+              actionLabel: 'Map',
+              onAction: () => context.go('/maps'),
+            ),
+            const SizedBox(height: 8),
             SizedBox(
-              height: 168,
+              height: 200,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                itemCount: upcoming.length,
+                itemCount: later.length,
                 itemBuilder: (context, index) {
-                  final trip = upcoming[index];
+                  final event = later[index];
                   return Padding(
                     padding: EdgeInsets.only(
-                      right: index == upcoming.length - 1 ? 0 : 12,
+                      right: index == later.length - 1 ? 0 : 12,
                     ),
                     child: SizedBox(
                       width: 250,
-                      child: TripCard(
-                        name: trip.name,
-                        destination: trip.destination,
-                        date: trip.date,
-                        status: trip.status,
-                        stopCount: trip.stops.length,
-                        onTap: () => context.push('/trip/${trip.id}'),
+                      child: EventCard(
+                        event: event,
+                        onTap: () => context.push('/event/${event.id}'),
                       ),
                     ),
                   );
                 },
               ),
             ),
+          ],
           const SizedBox(height: 22),
           const SectionHeader(title: 'Quick actions'),
           const SizedBox(height: 8),
@@ -185,23 +191,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               _QuickAction(
                 icon: CupertinoIcons.plus_circle,
-                label: 'Create convoy',
-                onTap: () => _push('/convoys/create'),
+                label: 'Create a club',
+                onTap: () => _push('/clubs/create'),
               ),
               _QuickAction(
-                icon: CupertinoIcons.person_add,
-                label: 'Join convoy',
-                onTap: () => _push('/convoys/join'),
+                icon: CupertinoIcons.person_3,
+                label: 'Browse clubs',
+                onTap: () => context.go('/clubs?tab=browse'),
               ),
               _QuickAction(
                 icon: CupertinoIcons.map,
-                label: 'Plan a trip',
-                onTap: () => _push('/trips/plan'),
+                label: 'Create event',
+                onTap: () => _push('/maps/create'),
               ),
               _QuickAction(
-                icon: CupertinoIcons.car_detailed,
-                label: 'View convoys',
-                onTap: () => context.go('/convoys'),
+                icon: CupertinoIcons.person_2,
+                label: 'Friends',
+                onTap: () => _push('/friends'),
               ),
             ],
           ),
@@ -218,10 +224,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _ActiveBanner extends StatelessWidget {
-  const _ActiveBanner({required this.convoy});
+class _NextEvent extends StatelessWidget {
+  const _NextEvent({required this.event});
 
-  final Convoy convoy;
+  final AppEvent event;
 
   @override
   Widget build(BuildContext context) {
@@ -233,25 +239,19 @@ class _ActiveBanner extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       child: InkWell(
-        onTap: () => context.push('/convoy/${convoy.id}'),
+        onTap: () => context.push('/event/${event.id}'),
         borderRadius: BorderRadius.circular(AppSpacing.radius),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text('Active convoy'.toUpperCase(), style: textTheme.labelSmall),
-                  const Spacer(),
-                  StatusIndicator(status: convoy.status),
-                ],
-              ),
+              Text('Next event'.toUpperCase(), style: textTheme.labelSmall),
               const SizedBox(height: 8),
-              Text(convoy.name, style: textTheme.titleLarge),
+              Text(event.name, style: textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(
-                '${convoy.destination}  ·  ${convoy.memberCount} members',
+                '${event.kindLabel}  ·  ${formatDateTime(event.starts)}',
                 style: textTheme.bodyMedium,
               ),
             ],
@@ -328,8 +328,14 @@ class _ActivityTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(activity.title, style: Theme.of(context).textTheme.titleSmall),
-              Text(activity.timeAgo, style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                activity.title,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Text(
+                activity.timeAgo,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ],
           ),
         ),

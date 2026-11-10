@@ -7,37 +7,31 @@ import 'package:convoy_app/features/authentication/login_screen.dart';
 import 'package:convoy_app/features/authentication/onboarding_screen.dart';
 import 'package:convoy_app/features/authentication/register_screen.dart';
 import 'package:convoy_app/features/authentication/splash_screen.dart';
-import 'package:convoy_app/features/convoy/convoy_detail_screen.dart';
-import 'package:convoy_app/features/convoy/convoy_screen.dart';
-import 'package:convoy_app/features/convoy/create_convoy_screen.dart';
-import 'package:convoy_app/features/convoy/join_convoy_screen.dart';
+import 'package:convoy_app/features/club/club_detail_screen.dart';
+import 'package:convoy_app/features/club/club_screen.dart';
+import 'package:convoy_app/features/club/create_club_screen.dart';
+import 'package:convoy_app/features/event/create_event_screen.dart';
+import 'package:convoy_app/features/event/event_detail_screen.dart';
+import 'package:convoy_app/features/event/navigation_screen.dart';
 import 'package:convoy_app/features/home/home_screen.dart';
-import 'package:convoy_app/features/map/live_map_screen.dart';
+import 'package:convoy_app/features/maps/maps_screen.dart';
 import 'package:convoy_app/features/notification/notification_screen.dart';
+import 'package:convoy_app/features/profile/add_car_screen.dart';
+import 'package:convoy_app/features/profile/cars_screen.dart';
 import 'package:convoy_app/features/profile/edit_profile_screen.dart';
+import 'package:convoy_app/features/profile/friends_screen.dart';
 import 'package:convoy_app/features/profile/profile_screen.dart';
-import 'package:convoy_app/features/recommendation/recommendation_screen.dart';
-import 'package:convoy_app/features/trip/plan_trip_screen.dart';
-import 'package:convoy_app/features/trip/trip_detail_screen.dart';
-import 'package:convoy_app/features/trip/trip_screen.dart';
-import 'package:convoy_app/features/walkie_talkie/walkie_talkie_screen.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
   errorBuilder: (context, state) => const NotFoundScreen(),
   routes: [
-    GoRoute(
-      path: '/splash',
-      builder: (context, state) => const SplashScreen(),
-    ),
+    GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
     GoRoute(
       path: '/onboarding',
       builder: (context, state) => const OnboardingScreen(),
     ),
-    GoRoute(
-      path: '/login',
-      builder: (context, state) => const LoginScreen(),
-    ),
+    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(
       path: '/register',
       builder: (context, state) => const RegisterScreen(),
@@ -51,18 +45,14 @@ final GoRouter appRouter = GoRouter(
         return MainShell(location: state.uri.path, child: child);
       },
       routes: [
+        GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
         GoRoute(
-          path: '/home',
-          builder: (context, state) => const HomeScreen(),
+          path: '/clubs',
+          builder: (context, state) {
+            return ClubScreen(initialTab: state.uri.queryParameters['tab']);
+          },
         ),
-        GoRoute(
-          path: '/convoys',
-          builder: (context, state) => const ConvoyScreen(),
-        ),
-        GoRoute(
-          path: '/trips',
-          builder: (context, state) => const TripScreen(),
-        ),
+        GoRoute(path: '/maps', builder: (context, state) => const MapsScreen()),
         GoRoute(
           path: '/profile',
           builder: (context, state) => const ProfileScreen(),
@@ -74,48 +64,39 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const NotificationScreen(),
     ),
     GoRoute(
-      path: '/convoys/create',
-      builder: (context, state) => const CreateConvoyScreen(),
+      path: '/clubs/create',
+      builder: (context, state) => const CreateClubScreen(),
     ),
     GoRoute(
-      path: '/convoys/join',
-      builder: (context, state) => const JoinConvoyScreen(),
-    ),
-    GoRoute(
-      path: '/convoy/:id',
+      path: '/club/:id',
       builder: (context, state) {
-        return ConvoyDetailScreen(convoyId: state.pathParameters['id'] ?? '');
+        return ClubDetailScreen(clubId: state.pathParameters['id'] ?? '');
       },
     ),
     GoRoute(
-      path: '/trips/plan',
-      builder: (context, state) => const PlanTripScreen(),
+      path: '/maps/create',
+      builder: (context, state) => const CreateEventScreen(),
     ),
     GoRoute(
-      path: '/trip/:id',
+      path: '/event/:id/navigate',
       builder: (context, state) {
-        return TripDetailScreen(tripId: state.pathParameters['id'] ?? '');
+        return NavigationScreen(eventId: state.pathParameters['id'] ?? '');
       },
     ),
     GoRoute(
-      path: '/map/:id',
+      path: '/event/:id',
       builder: (context, state) {
-        return LiveMapScreen(convoyId: state.pathParameters['id'] ?? '');
+        return EventDetailScreen(eventId: state.pathParameters['id'] ?? '');
       },
     ),
     GoRoute(
-      path: '/walkie/:id',
-      builder: (context, state) {
-        return WalkieTalkieScreen(convoyId: state.pathParameters['id'] ?? '');
-      },
+      path: '/friends',
+      builder: (context, state) => const FriendsScreen(),
     ),
+    GoRoute(path: '/cars', builder: (context, state) => const CarsScreen()),
     GoRoute(
-      path: '/recommendations/:id',
-      builder: (context, state) {
-        return RecommendationScreen(
-          convoyId: state.pathParameters['id'] ?? '',
-        );
-      },
+      path: '/cars/add',
+      builder: (context, state) => const AddCarScreen(),
     ),
     GoRoute(
       path: '/edit-profile',
