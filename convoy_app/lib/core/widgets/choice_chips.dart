@@ -1,0 +1,32 @@
+import 'package:flutter/material.dart';
+
+// A row of chips such as All / Active / Upcoming / Completed.
+class ChoiceChips extends StatelessWidget {
+  const ChoiceChips({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final option in options)
+          FilterChip(
+            label: Text(option),
+            selected: option == selected,
+            showCheckmark: false,
+            onSelected: (_) => onSelected(option),
+          ),
+      ],
+    );
+  }
+}
