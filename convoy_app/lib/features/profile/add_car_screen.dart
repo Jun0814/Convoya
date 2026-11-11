@@ -56,6 +56,12 @@ class _AddCarScreenState extends State<AddCarScreen> {
     if (form == null || !form.validate()) {
       return;
     }
+    if (carAlreadyAdded(_brand.text, _model.text, _variant.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You already added this car.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted) {

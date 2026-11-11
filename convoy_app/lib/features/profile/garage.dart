@@ -40,6 +40,21 @@ final List<UserCar> mockCars = [
   ),
 ];
 
+bool carAlreadyAdded(String brand, String model, String variant) {
+  String key(String value) => value.trim().toLowerCase();
+  final brandKey = key(brand);
+  final modelKey = key(model);
+  final variantKey = key(variant);
+  for (final car in mockCars) {
+    if (key(car.brand) == brandKey &&
+        key(car.model) == modelKey &&
+        key(car.variant) == variantKey) {
+      return true;
+    }
+  }
+  return false;
+}
+
 UserCar? findCarById(String id) {
   for (final car in mockCars) {
     if (car.id == id) {

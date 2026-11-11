@@ -130,17 +130,47 @@ class _StepBars extends StatelessWidget {
       children: [
         for (var i = 0; i < count; i++) ...[
           if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              height: 3,
-              decoration: BoxDecoration(
-                color: i < step ? Colors.white : const Color(0xFF3A3A3C),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
+          Expanded(child: _StepBar(filled: i < step)),
         ],
       ],
+    );
+  }
+}
+
+class _StepBar extends StatelessWidget {
+  const _StepBar({required this.filled});
+
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: SizedBox(
+        height: 3,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Color(0xFF3A3A3C)),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: filled ? 1 : 0),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) {
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: value,
+                    heightFactor: 1,
+                    child: child,
+                  ),
+                );
+              },
+              child: const ColoredBox(color: Colors.white),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -2,16 +2,19 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/widgets/confirm_dialog.dart';
 import 'package:convoy_app/core/widgets/demo_map.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
+import 'package:convoy_app/core/widgets/local_photo.dart';
 import 'package:convoy_app/core/widgets/primary_button.dart';
 import 'package:convoy_app/core/widgets/secondary_button.dart';
 import 'package:convoy_app/core/widgets/section_header.dart';
 import 'package:convoy_app/features/event/event_card.dart';
 import 'package:convoy_app/features/event/event_data.dart';
+import 'package:convoy_app/features/profile/garage.dart';
 
 class EventDetailScreen extends StatefulWidget {
   const EventDetailScreen({super.key, required this.eventId});
@@ -23,6 +26,55 @@ class EventDetailScreen extends StatefulWidget {
 }
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
+  Future<void> _join(AppEvent event) async {
+    if (mockCars.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a car in your profile first.')),
+      );
+      return;
+    }
+    final car = await showModalBottomSheet<UserCar>(
+      context: context,
+      backgroundColor: const Color(0xFF1C1C1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Which car are you taking?',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                for (final car in mockCars)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _JoinCarRow(
+                      car: car,
+                      onTap: () => Navigator.pop(sheetContext, car),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || car == null) {
+      return;
+    }
+    joinEvent(event, carLabel: '${car.title} ${car.variant}');
+    setState(() {});
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('You joined the event')));
+  }
+
   Future<void> _delete(AppEvent event) async {
     final shouldDelete = await showConfirmDialog(
       context: context,
@@ -111,7 +163,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
           const SizedBox(height: 4),
           Text('Host ${event.hostName}', style: textTheme.bodyMedium),
-          if (event.carLabel != null) ...[
+          if (event.myCarLabel != null) ...[
+            const SizedBox(height: 4),
+            Text('Your car  ${event.myCarLabel}', style: textTheme.bodyMedium),
+          ] else if (event.carLabel != null) ...[
             const SizedBox(height: 4),
             Text('Car ${event.carLabel}', style: textTheme.bodyMedium),
           ],
@@ -129,16 +184,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ),
           const SizedBox(height: 8),
           if (!event.inMyList && event.isPublic)
-            PrimaryButton(
-              label: 'Join event',
-              onPressed: () {
-                joinEvent(event);
-                setState(() {});
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('You joined the event')),
-                );
-              },
-            ),
+            PrimaryButton(label: 'Join event', onPressed: () => _join(event)),
           if (event.hostedByMe && !event.started) ...[
             PrimaryButton(
               label: 'Start event',
@@ -185,6 +231,64 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               onPressed: () => _delete(event),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _JoinCarRow extends StatelessWidget {
+  const _JoinCarRow({required this.car, required this.onTap});
+
+  final UserCar car;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF111111),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: LocalPhoto(
+                  path: car.photoPath,
+                  fallback: const Icon(CupertinoIcons.car_detailed, size: 18),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      car.title,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      car.variant,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

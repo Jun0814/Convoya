@@ -8,6 +8,7 @@ import 'package:convoy_app/core/utils/validators.dart';
 import 'package:convoy_app/core/widgets/custom_text_field.dart';
 import 'package:convoy_app/core/widgets/primary_button.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
+import 'package:convoy_app/features/profile/people.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -19,6 +20,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
@@ -29,6 +31,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
@@ -51,7 +54,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       id: const Uuid().v4(),
       name: _nameController.text.trim(),
       email: _emailController.text.trim(),
-      username: usernameFromEmail(_emailController.text.trim()),
+      username: _usernameController.text.trim().toLowerCase().replaceFirst(
+        RegExp(r'^@'),
+        '',
+      ),
     );
     mockRegisteredAccount = account;
     ref.read(authSessionProvider.notifier).signIn(account);
@@ -93,6 +99,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                   validator: (value) => Validators.requiredField(value, 'name'),
+                ),
+                const SizedBox(height: 14),
+                CustomTextField(
+                  controller: _usernameController,
+                  label: 'Username',
+                  hint: 'yourname',
+                  textInputAction: TextInputAction.next,
+                  autocorrect: false,
+                  validator: (value) {
+                    final format = Validators.username(value);
+                    if (format != null) {
+                      return format;
+                    }
+                    if (findPersonByUsername(value ?? '') != null) {
+                      return 'That username is taken.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Your username stays the same after you create the account.',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 14),
                 CustomTextField(

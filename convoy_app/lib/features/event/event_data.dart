@@ -38,6 +38,7 @@ class AppEvent {
     this.ends,
     this.capacity,
     this.carLabel,
+    this.myCarLabel,
     this.started = false,
   });
 
@@ -58,6 +59,9 @@ class AppEvent {
   // Null means the meet has no car limit.
   final int? capacity;
   final String? carLabel;
+
+  // The car the signed-in person chose when they joined.
+  String? myCarLabel;
 
   // The host flips this on. Joiners can navigate only after that.
   bool started;
@@ -304,12 +308,13 @@ List<AppEvent> myEvents() {
   return events;
 }
 
-void joinEvent(AppEvent event) {
+void joinEvent(AppEvent event, {required String carLabel}) {
   if (event.inMyList) {
     return;
   }
   event.inMyList = true;
   event.going = event.going + 1;
+  event.myCarLabel = carLabel;
 }
 
 void leaveEvent(AppEvent event) {
@@ -317,6 +322,7 @@ void leaveEvent(AppEvent event) {
     return;
   }
   event.inMyList = false;
+  event.myCarLabel = null;
   if (event.going > 0) {
     event.going = event.going - 1;
   }

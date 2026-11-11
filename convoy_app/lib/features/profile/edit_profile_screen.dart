@@ -98,6 +98,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
+                  'Your username can\'t be changed.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
                   'Email  $email',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
