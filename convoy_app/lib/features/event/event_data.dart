@@ -21,6 +21,13 @@ class MapPlace {
   Offset get point => Offset(x, y);
 }
 
+class EventJoiner {
+  EventJoiner({required this.name, required this.carLabel});
+
+  final String name;
+  final String carLabel;
+}
+
 class AppEvent {
   AppEvent({
     required this.id,
@@ -28,7 +35,7 @@ class AppEvent {
     required this.name,
     required this.description,
     required this.starts,
-    required this.places,
+    required List<MapPlace> places,
     required this.isPublic,
     required this.hostedByMe,
     required this.hostName,
@@ -40,7 +47,9 @@ class AppEvent {
     this.carLabel,
     this.myCarLabel,
     this.started = false,
-  });
+    List<EventJoiner>? joiners,
+  }) : places = List<MapPlace>.from(places),
+       joiners = List<EventJoiner>.from(joiners ?? const []);
 
   final String id;
   final EventKind kind;
@@ -54,7 +63,7 @@ class AppEvent {
   final String hostName;
   bool inMyList;
   int going;
-  final double distanceKm;
+  double distanceKm;
 
   // Null means the meet has no car limit.
   final int? capacity;
@@ -62,6 +71,9 @@ class AppEvent {
 
   // The car the signed-in person chose when they joined.
   String? myCarLabel;
+
+  // People who joined, other than the host.
+  final List<EventJoiner> joiners;
 
   // The host flips this on. Joiners can navigate only after that.
   bool started;
@@ -226,6 +238,11 @@ final List<AppEvent> mockEvents = [
     going: 18,
     distanceKm: 11,
     carLabel: 'Honda Accord',
+    joiners: [
+      EventJoiner(name: 'Aina Rahman', carLabel: 'Honda Civic'),
+      EventJoiner(name: 'Daniel Tan', carLabel: 'Toyota 86'),
+      EventJoiner(name: 'Hafiz', carLabel: 'BMW 320i'),
+    ],
   ),
   AppEvent(
     id: 'e-genting',
@@ -241,6 +258,10 @@ final List<AppEvent> mockEvents = [
     going: 6,
     distanceKm: 86,
     carLabel: 'Honda Accord',
+    joiners: [
+      EventJoiner(name: 'Aina Rahman', carLabel: 'Honda Civic'),
+      EventJoiner(name: 'Sarah Ong', carLabel: 'Mazda 3'),
+    ],
   ),
   AppEvent(
     id: 'e-mosque',
@@ -315,6 +336,7 @@ void joinEvent(AppEvent event, {required String carLabel}) {
   event.inMyList = true;
   event.going = event.going + 1;
   event.myCarLabel = carLabel;
+  event.joiners.add(EventJoiner(name: 'You', carLabel: carLabel));
 }
 
 void leaveEvent(AppEvent event) {
@@ -323,9 +345,73 @@ void leaveEvent(AppEvent event) {
   }
   event.inMyList = false;
   event.myCarLabel = null;
+  event.joiners.removeWhere((joiner) => joiner.name == 'You');
   if (event.going > 0) {
     event.going = event.going - 1;
   }
+  mockLiveDrivers.removeWhere(
+    (driver) => driver.eventId == event.id && driver.name == 'You',
+  );
+}
+
+void removeJoiner(AppEvent event, EventJoiner joiner) {
+  final removed = event.joiners.remove(joiner);
+  if (!removed) {
+    return;
+  }
+  if (event.going > 1) {
+    event.going = event.going - 1;
+  }
+  mockLiveDrivers.removeWhere(
+    (driver) => driver.eventId == event.id && driver.name == joiner.name,
+  );
+}
+
+void stopEvent(AppEvent event) {
+  event.started = false;
+  mockLiveDrivers.removeWhere((driver) => driver.eventId == event.id);
+}
+
+// Inserts a stop before the destination and refreshes the distance.
+bool addStop(AppEvent event, MapPlace place) {
+  if (event.kind != EventKind.drive || event.places.length < 2) {
+    return false;
+  }
+  if (event.places.any((stop) => stop.name == place.name)) {
+    return false;
+  }
+  event.places.insert(event.places.length - 1, place);
+  event.distanceKm = estimateKm(event.places).toDouble();
+  return true;
+}
+
+List<MapPlace> suggestStops(AppEvent event) {
+  if (event.places.length < 2) {
+    return const [];
+  }
+  final used = event.places.map((place) => place.name).toSet();
+  final start = event.places.first;
+  final end = event.places.last;
+  final midX = (start.x + end.x) / 2;
+  final midY = (start.y + end.y) / 2;
+  final candidates = samplePlaces
+      .where((place) => !used.contains(place.name))
+      .toList();
+  candidates.sort((a, b) {
+    final aScore = _near(a, midX, midY);
+    final bScore = _near(b, midX, midY);
+    return aScore.compareTo(bScore);
+  });
+  if (candidates.length <= 3) {
+    return candidates;
+  }
+  return candidates.sublist(0, 3);
+}
+
+double _near(MapPlace place, double x, double y) {
+  final dx = place.x - x;
+  final dy = place.y - y;
+  return dx * dx + dy * dy;
 }
 
 void deleteEvent(String id) {

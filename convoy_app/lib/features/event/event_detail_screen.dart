@@ -9,6 +9,7 @@ import 'package:convoy_app/core/widgets/confirm_dialog.dart';
 import 'package:convoy_app/core/widgets/demo_map.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/local_photo.dart';
+import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/core/widgets/primary_button.dart';
 import 'package:convoy_app/core/widgets/secondary_button.dart';
 import 'package:convoy_app/core/widgets/section_header.dart';
@@ -73,6 +74,36 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() {});
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('You joined the event')));
+  }
+
+  Future<void> _stop(AppEvent event) async {
+    final shouldStop = await showConfirmDialog(
+      context: context,
+      title: 'Stop this event?',
+      message: 'Navigation ends for everyone until you start it again.',
+      confirmLabel: 'Stop',
+      isDestructive: true,
+    );
+    if (!shouldStop || !mounted) {
+      return;
+    }
+    stopEvent(event);
+    setState(() {});
+  }
+
+  Future<void> _removeJoiner(AppEvent event, EventJoiner joiner) async {
+    final shouldRemove = await showConfirmDialog(
+      context: context,
+      title: 'Remove ${joiner.name}?',
+      message: 'They leave this event.',
+      confirmLabel: 'Remove',
+      isDestructive: true,
+    );
+    if (!shouldRemove || !mounted) {
+      return;
+    }
+    removeJoiner(event, joiner);
+    setState(() {});
   }
 
   Future<void> _delete(AppEvent event) async {
@@ -183,6 +214,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               subtitle: Text(event.places[i].address),
             ),
           const SizedBox(height: 8),
+          if (event.hostedByMe) ...[
+            const SectionHeader(title: 'Going'),
+            const SizedBox(height: 8),
+            if (event.joiners.isEmpty)
+              Text('No one else has joined yet.', style: textTheme.bodyMedium)
+            else
+              for (final joiner in event.joiners) ...[
+                _JoinerRow(
+                  joiner: joiner,
+                  onRemove: () => _removeJoiner(event, joiner),
+                ),
+                const SizedBox(height: 8),
+              ],
+            const SizedBox(height: 8),
+          ],
           if (!event.inMyList && event.isPublic)
             PrimaryButton(label: 'Join event', onPressed: () => _join(event)),
           if (event.hostedByMe && !event.started) ...[
@@ -225,11 +271,59 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 setState(() {});
               },
             ),
+          if (event.hostedByMe && event.started) ...[
+            SecondaryButton(label: 'Stop event', onPressed: () => _stop(event)),
+            const SizedBox(height: 10),
+          ],
           if (event.hostedByMe)
             SecondaryButton(
               label: 'Delete event',
               onPressed: () => _delete(event),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JoinerRow extends StatelessWidget {
+  const _JoinerRow({required this.joiner, required this.onRemove});
+
+  final EventJoiner joiner;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          MemberAvatar(name: joiner.name, radius: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  joiner.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  joiner.carLabel,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(CupertinoIcons.minus_circle, size: 20),
+          ),
         ],
       ),
     );

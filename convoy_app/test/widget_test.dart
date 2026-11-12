@@ -31,7 +31,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'LOG IN'));
     await tester.pumpAndSettle();
 
-    expect(find.text('June'), findsOneWidget);
+    expect(find.text('June'), findsWidgets);
     expect(find.text('Sunset Espresso'), findsOneWidget);
 
     await tester.tap(find.text('Clubs'));

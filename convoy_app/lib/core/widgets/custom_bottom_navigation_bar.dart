@@ -25,10 +25,12 @@ class CustomBottomNavigationBar extends StatefulWidget {
     super.key,
     required this.currentIndex,
     required this.onTap,
+    required this.onJune,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final VoidCallback onJune;
 
   @override
   State<CustomBottomNavigationBar> createState() =>
@@ -110,67 +112,78 @@ class _CustomBottomNavigationBarState extends State<CustomBottomNavigationBar>
         16,
         bottomInset > 0 ? bottomInset + 6 : 12,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xE61C1C1E),
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: const Color(0x33FFFFFF)),
-            ),
-            child: SizedBox(
-              height: 64,
-              child: AnimatedBuilder(
-                animation: _slide,
-                builder: (context, _) {
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      return _BarBody(
-                        width: constraints.maxWidth,
-                        position: _position,
-                        onTapIndex: _select,
-                        onDragStart: _startDrag,
-                        onDragUpdate: _updateDrag,
-                        onDragEnd: _endDrag,
-                      );
-                    },
-                  );
-                },
+      child: SizedBox(
+        height: 64,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xE61C1C1E),
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(color: const Color(0x33FFFFFF)),
+                    ),
+                    child: AnimatedBuilder(
+                      animation: _slide,
+                      builder: (context, _) {
+                        return LayoutBuilder(
+                          builder: (context, constraints) {
+                            return _BarBody(
+                              width: constraints.maxWidth,
+                              position: _position,
+                              onTapIndex: _select,
+                              onJune: widget.onJune,
+                              onDragStart: _startDrag,
+                              onDragUpdate: _updateDrag,
+                              onDragEnd: _endDrag,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            _JuneButton(onTap: widget.onJune),
+          ],
         ),
       ),
     );
   }
 
-  void _startDrag(double localX, double tabWidth) {
-    const inset = 4.0;
-    final left = inset + _position * tabWidth;
-    final right = left + tabWidth - inset * 2;
-    if (localX < left - 10 || localX > right + 10) {
+  void _startDrag(double localX, double slotWidth) {
+    final slot = (localX / slotWidth).floor();
+    if (slot == _juneSlot) {
       return;
     }
     _slide.stop();
     setState(() {
       _dragging = true;
       _dragPosition = _position;
-      _grabOffset = localX - left;
+      _grabOffset = localX - _visualSlot(_position) * slotWidth;
     });
   }
 
-  void _updateDrag(double localX, double tabWidth) {
+  void _updateDrag(double localX, double slotWidth) {
     if (!_dragging) {
       return;
     }
-    const inset = 4.0;
-    final last = _tabs.length - 1;
-    final left = (localX - _grabOffset).clamp(inset, inset + last * tabWidth);
-    final next = (left - inset) / tabWidth;
-    setState(() => _dragPosition = next);
-    final index = next.round().clamp(0, last);
+    final visualLeft = (localX - _grabOffset).clamp(0.0, 4 * slotWidth);
+    final slot = visualLeft / slotWidth;
+    final next = slot <= 1
+        ? slot
+        : slot >= 3
+        ? slot - 1
+        : 1 + (slot - 1) / 2;
+    setState(() => _dragPosition = next.clamp(0.0, 3.0));
+    final index = _dragPosition.round().clamp(0, _tabs.length - 1);
     if (index != widget.currentIndex) {
       widget.onTap(index);
     }
@@ -193,11 +206,29 @@ class _CustomBottomNavigationBarState extends State<CustomBottomNavigationBar>
   }
 }
 
+const int _slots = 5;
+const int _juneSlot = 2;
+const Color _razerGreen = Color.fromARGB(255, 255, 255, 255);
+
+// Tab indexes are 0 Home, 1 Clubs, 2 Maps, 3 Profile.
+// June sits in visual slot 2, so Maps and Profile are one slot to the right.
+// This stays smooth at 1. A hard jump there hid the highlight under June.
+double _visualSlot(double index) {
+  if (index <= 1) {
+    return index;
+  }
+  if (index <= 2) {
+    return 1 + (index - 1) * 2;
+  }
+  return index + 1;
+}
+
 class _BarBody extends StatelessWidget {
   const _BarBody({
     required this.width,
     required this.position,
     required this.onTapIndex,
+    required this.onJune,
     required this.onDragStart,
     required this.onDragUpdate,
     required this.onDragEnd,
@@ -206,31 +237,36 @@ class _BarBody extends StatelessWidget {
   final double width;
   final double position;
   final ValueChanged<int> onTapIndex;
-  final void Function(double localX, double tabWidth) onDragStart;
-  final void Function(double localX, double tabWidth) onDragUpdate;
+  final VoidCallback onJune;
+  final void Function(double localX, double slotWidth) onDragStart;
+  final void Function(double localX, double slotWidth) onDragUpdate;
   final VoidCallback onDragEnd;
 
   @override
   Widget build(BuildContext context) {
-    final tabWidth = width / _tabs.length;
+    final slotWidth = width / _slots;
     const inset = 4.0;
-    final shown = position.clamp(-0.06, _tabs.length - 1 + 0.06);
-    final left = inset + shown * tabWidth;
+    final shown = _visualSlot(position).clamp(0.0, (_slots - 1).toDouble());
+    final left = inset + shown * slotWidth;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (details) {
-        final index = (details.localPosition.dx / tabWidth).floor().clamp(
+        final slot = (details.localPosition.dx / slotWidth).floor().clamp(
           0,
-          _tabs.length - 1,
+          _slots - 1,
         );
-        onTapIndex(index);
+        if (slot == _juneSlot) {
+          onJune();
+          return;
+        }
+        onTapIndex(slot < _juneSlot ? slot : slot - 1);
       },
       onHorizontalDragStart: (details) {
-        onDragStart(details.localPosition.dx, tabWidth);
+        onDragStart(details.localPosition.dx, slotWidth);
       },
       onHorizontalDragUpdate: (details) {
-        onDragUpdate(details.localPosition.dx, tabWidth);
+        onDragUpdate(details.localPosition.dx, slotWidth);
       },
       onHorizontalDragEnd: (_) => onDragEnd(),
       onHorizontalDragCancel: onDragEnd,
@@ -240,7 +276,7 @@ class _BarBody extends StatelessWidget {
             left: left,
             top: 6,
             bottom: 6,
-            width: tabWidth - inset * 2,
+            width: slotWidth - inset * 2,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: const Color(0xFF3A3A3C),
@@ -250,15 +286,68 @@ class _BarBody extends StatelessWidget {
           ),
           Row(
             children: [
-              for (var i = 0; i < _tabs.length; i++)
-                Expanded(
+              for (var i = 0; i < _tabs.length; i++) ...[
+                if (i == _juneSlot) SizedBox(width: slotWidth),
+                SizedBox(
+                  width: slotWidth,
                   child: _NavLabel(
                     icon: _tabs[i].icon,
                     label: _tabs[i].label,
                     emphasis: (1 - (position - i).abs()).clamp(0.0, 1.0),
                   ),
                 ),
+              ],
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JuneButton extends StatelessWidget {
+  const _JuneButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF101010),
+              border: Border.all(color: _razerGreen, width: 1.8),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color.fromARGB(153, 255, 255, 255),
+                  blurRadius: 18,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(CupertinoIcons.sparkles, color: _razerGreen, size: 22),
+                SizedBox(height: 1),
+                Text(
+                  'June',
+                  style: TextStyle(
+                    fontFamily: appFont,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _razerGreen,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

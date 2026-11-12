@@ -5,6 +5,7 @@ import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/widgets/demo_map.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
+import 'package:convoy_app/core/widgets/walkie_button.dart';
 import 'package:convoy_app/features/event/event_data.dart';
 
 class NavigationScreen extends StatelessWidget {
@@ -41,16 +42,21 @@ class NavigationScreen extends StatelessWidget {
       body: Stack(
         children: [
           Positioned.fill(child: DemoMap(pins: pins)),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                0,
-                16,
-                MediaQuery.paddingOf(context).bottom + 16,
-              ),
-              child: _DriverList(drivers: drivers),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: MediaQuery.paddingOf(context).bottom + 16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: WalkieButton(),
+                ),
+                const SizedBox(height: 10),
+                _DriverList(drivers: drivers),
+              ],
             ),
           ),
         ],

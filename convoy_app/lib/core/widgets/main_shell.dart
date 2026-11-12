@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:convoy_app/core/widgets/custom_bottom_navigation_bar.dart';
+import 'package:convoy_app/features/assistant/june_sheet.dart';
 
 // The frame around Home, Clubs, Maps, and Profile.
 class MainShell extends StatelessWidget {
@@ -33,6 +34,7 @@ class MainShell extends StatelessWidget {
       bottomNavigationBar: CustomBottomNavigationBar(
         currentIndex: _index,
         onTap: (index) => context.go(_tabs[index]),
+        onJune: () => showJuneChat(context),
       ),
     );
   }

@@ -7,7 +7,6 @@ import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
 import 'package:convoy_app/core/widgets/demo_map.dart';
 import 'package:convoy_app/core/widgets/mode_switch.dart';
-import 'package:convoy_app/core/widgets/walkie_button.dart';
 import 'package:convoy_app/features/event/event_card.dart';
 import 'package:convoy_app/features/event/event_data.dart';
 
@@ -200,12 +199,7 @@ class _MapsScreenState extends State<MapsScreen> {
                   ),
                   child: ListView(
                     controller: scrollController,
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      8,
-                      16,
-                      aboveNav + 140,
-                    ),
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, aboveNav + 140),
                     children: [
                       Center(
                         child: Container(
@@ -259,14 +253,7 @@ class _MapsScreenState extends State<MapsScreen> {
           Positioned(
             right: 16,
             bottom: buttonBottom,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const WalkieButton(),
-                const SizedBox(height: 10),
-                _CreateButton(onPressed: _create),
-              ],
-            ),
+            child: _CreateButton(onPressed: _create),
           ),
         ],
       ),
