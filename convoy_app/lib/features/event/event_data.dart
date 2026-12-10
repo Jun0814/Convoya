@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:convoy_app/core/api/api.dart';
+
 enum EventKind { carMeet, drive }
 
 class MapPlace {
@@ -22,10 +24,11 @@ class MapPlace {
 }
 
 class EventJoiner {
-  EventJoiner({required this.name, required this.carLabel});
+  EventJoiner({required this.name, required this.carLabel, this.userId});
 
   final String name;
   final String carLabel;
+  final String? userId;
 }
 
 class AppEvent {
@@ -221,93 +224,101 @@ const List<MapPlace> samplePlaces = [
   placeBatuCaves,
 ];
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-final List<AppEvent> mockEvents = [
-  AppEvent(
-    id: 'e-sunset',
-    kind: EventKind.carMeet,
-    name: 'Sunset Espresso',
-    description: 'Coffee and cars before the light goes.',
-    starts: DateTime(2026, 11, 14, 19),
-    ends: DateTime(2026, 11, 14, 22),
-    places: const [placeTeknologi],
-    isPublic: true,
-    hostedByMe: true,
-    hostName: 'You',
-    inMyList: true,
-    going: 18,
-    distanceKm: 11,
-    carLabel: 'Honda Accord',
-    joiners: [
-      EventJoiner(name: 'Aina Rahman', carLabel: 'Honda Civic'),
-      EventJoiner(name: 'Daniel Tan', carLabel: 'Toyota 86'),
-      EventJoiner(name: 'Hafiz', carLabel: 'BMW 320i'),
-    ],
-  ),
-  AppEvent(
-    id: 'e-genting',
-    kind: EventKind.drive,
-    name: 'Genting Night Run',
-    description: 'Night run up to Genting, with one pit stop.',
-    starts: DateTime(2026, 11, 16, 1, 45),
-    places: const [placeTeknologi, placeUtar, placeGenting],
-    isPublic: true,
-    hostedByMe: true,
-    hostName: 'You',
-    inMyList: true,
-    going: 6,
-    distanceKm: 86,
-    carLabel: 'Honda Accord',
-    joiners: [
-      EventJoiner(name: 'Aina Rahman', carLabel: 'Honda Civic'),
-      EventJoiner(name: 'Sarah Ong', carLabel: 'Mazda 3'),
-    ],
-  ),
-  AppEvent(
-    id: 'e-mosque',
-    kind: EventKind.drive,
-    name: 'Roll To Mosque',
-    description: 'Short morning roll to Masjid Wilayah.',
-    starts: DateTime(2026, 11, 29, 4, 30),
-    places: const [placeDuta, placeWilayah],
-    isPublic: true,
-    hostedByMe: false,
-    hostName: 'Hafiz',
-    inMyList: false,
-    going: 7,
-    distanceKm: 3.9,
-  ),
-  AppEvent(
-    id: 'e-night',
-    kind: EventKind.carMeet,
-    name: 'Night Meet',
-    description: 'Late cars and a quiet lot in Petaling Jaya.',
-    starts: DateTime(2026, 11, 21, 21),
-    ends: DateTime(2026, 11, 21, 23, 30),
-    places: const [placeTandang],
-    isPublic: true,
-    hostedByMe: false,
-    hostName: 'Daniel Tan',
-    inMyList: false,
-    going: 7,
-    distanceKm: 8.3,
-  ),
-  AppEvent(
-    id: 'e-badhp',
-    kind: EventKind.carMeet,
-    name: 'Bad Hp Cars',
-    description: 'Morning meet before the shops open.',
-    starts: DateTime(2026, 11, 14, 11),
-    ends: DateTime(2026, 11, 14, 14),
-    places: const [placeP10],
-    isPublic: true,
-    hostedByMe: false,
-    hostName: 'Mei Ling',
-    inMyList: false,
-    going: 3,
-    distanceKm: 11,
-  ),
-];
+final List<AppEvent> mockEvents = [];
+
+AppEvent _eventFrom(Map<String, dynamic> json) {
+  final kind = json['kind'] == 'car_meet' ? EventKind.carMeet : EventKind.drive;
+  final places = (json['places'] as List).map((item) {
+    final place = item as Map<String, dynamic>;
+    return MapPlace(
+      name: place['name'] as String,
+      address: place['address'] as String? ?? '',
+      x: (place['x'] as num).toDouble(),
+      y: (place['y'] as num).toDouble(),
+    );
+  }).toList();
+  return AppEvent(
+    id: json['id'] as String,
+    kind: kind,
+    name: json['name'] as String,
+    description: json['description'] as String? ?? '',
+    starts: DateTime.parse(json['starts'] as String).toLocal(),
+    ends: json['ends'] == null
+        ? null
+        : DateTime.parse(json['ends'] as String).toLocal(),
+    places: places,
+    isPublic: json['isPublic'] as bool,
+    hostedByMe: json['hostedByMe'] as bool,
+    hostName: json['hostName'] as String,
+    inMyList: json['inMyList'] as bool,
+    going: json['going'] as int,
+    distanceKm: (json['distanceKm'] as num).toDouble(),
+    capacity: json['capacity'] as int?,
+    carLabel: json['carLabel'] as String?,
+    myCarLabel: json['myCarLabel'] as String?,
+    started: json['started'] as bool? ?? false,
+    joiners: (json['joiners'] as List).map((item) {
+      final joiner = item as Map<String, dynamic>;
+      return EventJoiner(
+        userId: joiner['userId'] as String?,
+        name: joiner['name'] as String,
+        carLabel: joiner['carLabel'] as String,
+      );
+    }).toList(),
+  );
+}
+
+Future<void> reloadEvents() async {
+  final data = await Api.get('/api/events');
+  final events = (data['events'] as List)
+      .map((item) => _eventFrom(item as Map<String, dynamic>))
+      .toList();
+  mockEvents
+    ..clear()
+    ..addAll(events);
+}
+
+Future<String?> createEvent({
+  required String kind,
+  required String name,
+  required String description,
+  required DateTime starts,
+  DateTime? ends,
+  required bool isPublic,
+  required String carId,
+  required double distanceKm,
+  int? capacity,
+  required List<MapPlace> places,
+  List<String> invites = const [],
+}) async {
+  try {
+    await Api.post('/api/events', {
+      'kind': kind,
+      'name': name,
+      'description': description,
+      'startsAt': starts.toUtc().toIso8601String(),
+      'endsAt': ends?.toUtc().toIso8601String(),
+      'isPublic': isPublic,
+      'carId': carId,
+      'distanceKm': distanceKm,
+      'capacity': capacity,
+      'places': [
+        for (final place in places)
+          {
+            'name': place.name,
+            'address': place.address,
+            'x': place.x,
+            'y': place.y,
+          },
+      ],
+      'invites': invites,
+    });
+    await reloadEvents();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
+  }
+}
 
 AppEvent? findEventById(String id) {
   for (final event in mockEvents) {
@@ -329,60 +340,48 @@ List<AppEvent> myEvents() {
   return events;
 }
 
-void joinEvent(AppEvent event, {required String carLabel}) {
-  if (event.inMyList) {
-    return;
-  }
-  event.inMyList = true;
-  event.going = event.going + 1;
-  event.myCarLabel = carLabel;
-  event.joiners.add(EventJoiner(name: 'You', carLabel: carLabel));
+Future<String?> joinEvent(AppEvent event, {required String carId}) async {
+  return _eventCall(() => Api.post('/api/events/${event.id}/join', {'carId': carId}));
 }
 
-void leaveEvent(AppEvent event) {
-  if (!event.inMyList || event.hostedByMe) {
-    return;
+Future<String?> leaveEvent(AppEvent event) async {
+  return _eventCall(() => Api.post('/api/events/${event.id}/leave'));
+}
+
+Future<String?> removeJoiner(AppEvent event, EventJoiner joiner) async {
+  final userId = joiner.userId;
+  if (userId == null) {
+    return 'Cannot remove this driver.';
   }
-  event.inMyList = false;
-  event.myCarLabel = null;
-  event.joiners.removeWhere((joiner) => joiner.name == 'You');
-  if (event.going > 0) {
-    event.going = event.going - 1;
-  }
-  mockLiveDrivers.removeWhere(
-    (driver) => driver.eventId == event.id && driver.name == 'You',
+  return _eventCall(
+    () => Api.delete('/api/events/${event.id}/participants/$userId'),
   );
 }
 
-void removeJoiner(AppEvent event, EventJoiner joiner) {
-  final removed = event.joiners.remove(joiner);
-  if (!removed) {
-    return;
-  }
-  if (event.going > 1) {
-    event.going = event.going - 1;
-  }
-  mockLiveDrivers.removeWhere(
-    (driver) => driver.eventId == event.id && driver.name == joiner.name,
-  );
-}
-
-void stopEvent(AppEvent event) {
-  event.started = false;
-  mockLiveDrivers.removeWhere((driver) => driver.eventId == event.id);
+Future<String?> stopEvent(AppEvent event) async {
+  return _eventCall(() => Api.post('/api/events/${event.id}/stop'));
 }
 
 // Inserts a stop before the destination and refreshes the distance.
-bool addStop(AppEvent event, MapPlace place) {
+Future<bool> addStop(AppEvent event, MapPlace place) async {
   if (event.kind != EventKind.drive || event.places.length < 2) {
     return false;
   }
   if (event.places.any((stop) => stop.name == place.name)) {
     return false;
   }
-  event.places.insert(event.places.length - 1, place);
-  event.distanceKm = estimateKm(event.places).toDouble();
-  return true;
+  try {
+    await Api.post('/api/events/${event.id}/stops', {
+      'name': place.name,
+      'address': place.address,
+      'x': place.x,
+      'y': place.y,
+    });
+    await reloadEvents();
+    return true;
+  } on ApiException {
+    return false;
+  }
 }
 
 List<MapPlace> suggestStops(AppEvent event) {
@@ -414,9 +413,18 @@ double _near(MapPlace place, double x, double y) {
   return dx * dx + dy * dy;
 }
 
-void deleteEvent(String id) {
-  mockEvents.removeWhere((event) => event.id == id);
-  mockLiveDrivers.removeWhere((driver) => driver.eventId == id);
+Future<String?> deleteEvent(String id) async {
+  return _eventCall(() => Api.delete('/api/events/$id'));
+}
+
+Future<String?> _eventCall(Future<Map<String, dynamic>> Function() call) async {
+  try {
+    await call();
+    await reloadEvents();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
+  }
 }
 
 class LiveDriver {
@@ -435,59 +443,8 @@ class LiveDriver {
   final double mapY;
 }
 
-final List<LiveDriver> mockLiveDrivers = [];
-
-List<LiveDriver> driversFor(String eventId) {
-  return mockLiveDrivers.where((driver) => driver.eventId == eventId).toList();
-}
-
-bool isNavigating(String eventId, String name) {
-  return driversFor(eventId).any((driver) => driver.name == name);
-}
-
-void startEvent(AppEvent event) {
-  if (event.started) {
-    return;
-  }
-  event.started = true;
-  mockLiveDrivers.addAll([
-    LiveDriver(
-      eventId: event.id,
-      name: 'Aina Rahman',
-      speedKmh: 78,
-      mapX: 0.38,
-      mapY: 0.46,
-    ),
-    LiveDriver(
-      eventId: event.id,
-      name: 'Daniel Tan',
-      speedKmh: 64,
-      mapX: 0.58,
-      mapY: 0.55,
-    ),
-    LiveDriver(
-      eventId: event.id,
-      name: 'Hafiz',
-      speedKmh: 71,
-      mapX: 0.50,
-      mapY: 0.34,
-    ),
-  ]);
-}
-
-void startNavigation(AppEvent event, String name) {
-  if (!event.started || isNavigating(event.id, name)) {
-    return;
-  }
-  mockLiveDrivers.add(
-    LiveDriver(
-      eventId: event.id,
-      name: name,
-      speedKmh: 72,
-      mapX: 0.46,
-      mapY: 0.62,
-    ),
-  );
+Future<String?> startEvent(AppEvent event) async {
+  return _eventCall(() => Api.post('/api/events/${event.id}/start'));
 }
 
 int estimateKm(List<MapPlace> places) {

@@ -78,12 +78,15 @@ class _JuneChatState extends State<_JuneChat> {
     _jump();
   }
 
-  void _addStop(_Msg message, MapPlace place) {
+  Future<void> _addStop(_Msg message, MapPlace place) async {
     final event = message.event;
     if (event == null) {
       return;
     }
-    final added = addStop(event, place);
+    final added = await addStop(event, place);
+    if (!mounted) {
+      return;
+    }
     setState(() {
       if (added) {
         message.added.add(place.name);

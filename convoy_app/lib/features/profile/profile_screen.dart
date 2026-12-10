@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:convoy_app/app/app_constants.dart';
+import 'package:convoy_app/core/api/api.dart';
+import 'package:convoy_app/core/api/session_data.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
@@ -27,20 +29,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!mounted || path == null) {
       return;
     }
-    ref.read(authSessionProvider.notifier).updatePhoto(path);
+    final user = ref.read(authSessionProvider);
+    if (user == null) {
+      return;
+    }
+    try {
+      final data = await Api.patch('/api/me', {
+        'name': user.name,
+        'photoUrl': path,
+      });
+      ref
+          .read(authSessionProvider.notifier)
+          .signIn(accountFrom(data['user'] as Map<String, dynamic>));
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
+    }
   }
 
   Future<void> _logout() async {
     final shouldLeave = await showConfirmDialog(
       context: context,
       title: 'Log out?',
-      message: 'You can log in again with the demo email and password.',
+      message: 'You can log in again with your email and password.',
       confirmLabel: 'Log out',
       isDestructive: true,
     );
     if (!shouldLeave || !mounted) {
       return;
     }
+    clearSession();
     ref.read(authSessionProvider.notifier).signOut();
     context.go('/login');
   }
@@ -49,7 +70,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     showMessageDialog(
       context: context,
       title: AppConstants.appName,
-      message: 'Final year project demo. Clubs, the map, and your garage use sample data stored on the phone. Live GPS and real voice come in a later phase.',
+      message: 'Final year project. Clubs, events, and your garage are saved on the server. The map is a demo, and the walkie button is visual for now.',
     );
   }
 

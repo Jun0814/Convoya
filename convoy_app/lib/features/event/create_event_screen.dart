@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:uuid/uuid.dart';
 
 import 'package:convoy_app/app/app_theme.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
@@ -17,7 +16,6 @@ import 'package:convoy_app/core/widgets/wizard_page.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
 import 'package:convoy_app/features/event/event_data.dart';
 import 'package:convoy_app/features/event/place_search.dart';
-import 'package:convoy_app/features/notification/notification_data.dart';
 import 'package:convoy_app/features/profile/garage.dart';
 import 'package:convoy_app/features/profile/invite_picker.dart';
 
@@ -213,51 +211,34 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     }
 
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!mounted) {
-      return;
-    }
-
-    final user = ref.read(authSessionProvider);
     final places = kind == EventKind.carMeet
         ? <MapPlace>[_meetPlace!]
         : _stops.map((stop) => stop.place).toList();
     final km = kind == EventKind.carMeet
         ? distanceFromCentre(places.first)
         : estimateKm(places).toDouble();
-    final name = _name.text.trim();
-
-    mockEvents.insert(
-      0,
-      AppEvent(
-        id: const Uuid().v4(),
-        kind: kind,
-        name: name,
-        description: _description.text.trim(),
-        starts: _start,
-        ends: kind == EventKind.carMeet ? _end : null,
-        places: places,
-        isPublic: _isPublic,
-        hostedByMe: true,
-        hostName: user?.name ?? 'You',
-        inMyList: true,
-        going: 1,
-        distanceKm: km,
-        capacity: _openCapacity ? null : _capacity,
-        carLabel: car.title,
-      ),
+    final message = await createEvent(
+      kind: kind == EventKind.carMeet ? 'car_meet' : 'drive',
+      name: _name.text.trim(),
+      description: _description.text.trim(),
+      starts: _start,
+      ends: kind == EventKind.carMeet ? _end : null,
+      isPublic: _isPublic,
+      carId: car.id,
+      distanceKm: km,
+      capacity: _openCapacity ? null : _capacity,
+      places: places,
+      invites: _invites,
     );
-
-    for (final username in _invites) {
-      pushNotification(
-        AppNotification(
-          id: const Uuid().v4(),
-          title: 'Invitation sent',
-          message: '@$username was invited to $name.',
-          timeAgo: 'Just now',
-          isRead: false,
-        ),
-      );
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      setState(() {
+        _saving = false;
+        _error = message;
+      });
+      return;
     }
     context.pop('created-event');
   }

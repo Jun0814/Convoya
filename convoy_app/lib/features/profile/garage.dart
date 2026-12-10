@@ -1,3 +1,5 @@
+import 'package:convoy_app/core/api/api.dart';
+
 class UserCar {
   UserCar({
     required this.id,
@@ -26,19 +28,59 @@ class UserCar {
   String get specs => '$year  ·  $engineCc cc  ·  $hp HP  ·  $nm NM';
 }
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-final List<UserCar> mockCars = [
-  UserCar(
-    id: 'car-accord',
-    brand: 'Honda',
-    model: 'Accord',
-    variant: 'CP2 2.4L',
-    year: 2014,
-    engineCc: 2400,
-    hp: 177,
-    nm: 223,
-  ),
-];
+final List<UserCar> mockCars = [];
+
+UserCar _carFrom(Map<String, dynamic> json) {
+  return UserCar(
+    id: json['id'] as String,
+    brand: json['brand'] as String,
+    model: json['model'] as String,
+    variant: json['variant'] as String,
+    year: json['year'] as int,
+    engineCc: json['engineCc'] as int,
+    hp: json['hp'] as int,
+    nm: json['nm'] as int,
+    photoPath: json['photoPath'] as String?,
+  );
+}
+
+Future<void> reloadCars() async {
+  final data = await Api.get('/api/cars');
+  final cars = (data['cars'] as List)
+      .map((item) => _carFrom(item as Map<String, dynamic>))
+      .toList();
+  mockCars
+    ..clear()
+    ..addAll(cars);
+}
+
+Future<String?> addCar({
+  required String brand,
+  required String model,
+  required String variant,
+  required int year,
+  required int engineCc,
+  required int hp,
+  required int nm,
+  String? photoPath,
+}) async {
+  try {
+    await Api.post('/api/cars', {
+      'brand': brand,
+      'model': model,
+      'variant': variant,
+      'year': year,
+      'engineCc': engineCc,
+      'horsepower': hp,
+      'torqueNm': nm,
+      'photoUrl': photoPath ?? '',
+    });
+    await reloadCars();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
+  }
+}
 
 bool carAlreadyAdded(String brand, String model, String variant) {
   String key(String value) => value.trim().toLowerCase();
@@ -64,6 +106,12 @@ UserCar? findCarById(String id) {
   return null;
 }
 
-void deleteCar(String id) {
-  mockCars.removeWhere((car) => car.id == id);
+Future<String?> deleteCar(String id) async {
+  try {
+    await Api.delete('/api/cars/$id');
+    await reloadCars();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
+  }
 }

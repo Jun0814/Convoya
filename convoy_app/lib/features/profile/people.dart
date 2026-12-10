@@ -1,3 +1,5 @@
+import 'package:convoy_app/core/api/api.dart';
+
 class Person {
   const Person({
     required this.id,
@@ -12,48 +14,47 @@ class Person {
   final String email;
 }
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-const List<Person> mockPeople = [
-  Person(
-    id: 'p-aina',
-    name: 'Aina Rahman',
-    username: 'aina',
-    email: 'aina@example.com',
-  ),
-  Person(
-    id: 'p-daniel',
-    name: 'Daniel Tan',
-    username: 'daniel',
-    email: 'daniel@example.com',
-  ),
-  Person(
-    id: 'p-mei',
-    name: 'Mei Ling',
-    username: 'mei',
-    email: 'mei@example.com',
-  ),
-  Person(
-    id: 'p-hafiz',
-    name: 'Hafiz',
-    username: 'hafiz',
-    email: 'hafiz@example.com',
-  ),
-  Person(
-    id: 'p-sarah',
-    name: 'Sarah Ong',
-    username: 'sarah',
-    email: 'sarah@example.com',
-  ),
-  Person(
-    id: 'p-priya',
-    name: 'Priya Nair',
-    username: 'priya',
-    email: 'priya@example.com',
-  ),
-];
+final List<Person> mockPeople = [];
+final List<String> mockFriendIds = [];
 
-// People the signed-in user has already added.
-final List<String> mockFriendIds = ['p-aina', 'p-daniel'];
+Person personFrom(Map<String, dynamic> json) {
+  return Person(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    username: json['username'] as String,
+    email: json['email'] as String,
+  );
+}
+
+Future<void> reloadFriends() async {
+  final data = await Api.get('/api/friends');
+  final friends = (data['friends'] as List)
+      .map((item) => personFrom(item as Map<String, dynamic>))
+      .toList();
+  mockFriendIds
+    ..clear()
+    ..addAll(friends.map((person) => person.id));
+  mockPeople
+    ..clear()
+    ..addAll(friends);
+}
+
+Future<void> lookupPeople(String query) async {
+  final text = query.trim();
+  if (text.isEmpty) {
+    await reloadFriends();
+    return;
+  }
+  final data = await Api.get('/api/people?q=${Uri.encodeQueryComponent(text)}');
+  final found = (data['people'] as List)
+      .map((item) => personFrom(item as Map<String, dynamic>))
+      .toList();
+  mockPeople.removeWhere((person) => !mockFriendIds.contains(person.id));
+  for (final person in found) {
+    mockPeople.removeWhere((item) => item.id == person.id);
+    mockPeople.add(person);
+  }
+}
 
 List<Person> get mockFriends {
   final friends = <Person>[];
@@ -69,14 +70,24 @@ bool isFriend(String id) {
   return mockFriendIds.contains(id);
 }
 
-void addFriend(String id) {
-  if (!mockFriendIds.contains(id)) {
-    mockFriendIds.add(id);
+Future<String?> addFriend(String username) async {
+  try {
+    await Api.post('/api/friends', {'username': username});
+    await reloadFriends();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
   }
 }
 
-void removeFriend(String id) {
-  mockFriendIds.remove(id);
+Future<String?> removeFriend(String id) async {
+  try {
+    await Api.delete('/api/friends/$id');
+    await reloadFriends();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
+  }
 }
 
 Person? findPersonByUsername(String username) {

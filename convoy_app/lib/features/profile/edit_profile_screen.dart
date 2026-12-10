@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:convoy_app/core/api/api.dart';
+import 'package:convoy_app/core/api/session_data.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/pick_photo.dart';
 import 'package:convoy_app/core/utils/validators.dart';
@@ -39,16 +41,49 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!mounted || path == null) {
       return;
     }
-    ref.read(authSessionProvider.notifier).updatePhoto(path);
+    final user = ref.read(authSessionProvider);
+    if (user == null) {
+      return;
+    }
+    await _saveProfile(name: user.name, photoPath: path);
   }
 
-  void _save() {
+  Future<void> _save() async {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) {
       return;
     }
-    ref.read(authSessionProvider.notifier).updateName(_nameController.text);
-    context.pop();
+    final user = ref.read(authSessionProvider);
+    if (user == null) {
+      return;
+    }
+    final saved = await _saveProfile(
+      name: _nameController.text.trim(),
+      photoPath: user.photoPath,
+    );
+    if (saved && mounted) {
+      context.pop();
+    }
+  }
+
+  Future<bool> _saveProfile({required String name, String? photoPath}) async {
+    try {
+      final data = await Api.patch('/api/me', {
+        'name': name,
+        'photoUrl': photoPath,
+      });
+      ref
+          .read(authSessionProvider.notifier)
+          .signIn(accountFrom(data['user'] as Map<String, dynamic>));
+      return true;
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
+      return false;
+    }
   }
 
   @override

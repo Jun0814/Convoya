@@ -1,3 +1,5 @@
+import 'package:convoy_app/core/api/api.dart';
+
 // One row in the notification list.
 class AppNotification {
   AppNotification({
@@ -19,31 +21,42 @@ class AppNotification {
   final String? inviteId;
 }
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-final List<AppNotification> mockNotifications = [
-  AppNotification(
-    id: 'n-invite',
-    title: 'Club invitation',
-    message: 'Hafiz invited you to Motor Drive Group.',
-    timeAgo: '1 hour ago',
-    isRead: false,
-    inviteId: 'inv-motor',
-  ),
-  AppNotification(
-    id: 'n-event',
-    title: 'This Saturday',
-    message: 'Sunset Espresso is on your map for Sat, 14 Nov.',
-    timeAgo: 'Today',
-    isRead: false,
-  ),
-  AppNotification(
-    id: 'n-welcome',
-    title: 'Welcome',
-    message: 'Create a club, add a car, and put your next meet on the map.',
-    timeAgo: '2 days ago',
-    isRead: true,
-  ),
-];
+final List<AppNotification> mockNotifications = [];
+
+Future<void> reloadNotes() async {
+  final data = await Api.get('/api/notifications');
+  final notes = (data['notifications'] as List).map((item) {
+    final json = item as Map<String, dynamic>;
+    return AppNotification(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      message: json['message'] as String,
+      timeAgo: _timeAgo(json['createdAt'] as String?),
+      isRead: json['isRead'] as bool,
+      inviteId: json['inviteId'] as String?,
+    );
+  }).toList();
+  mockNotifications
+    ..clear()
+    ..addAll(notes);
+}
+
+String _timeAgo(String? iso) {
+  if (iso == null) {
+    return 'Just now';
+  }
+  final diff = DateTime.now().difference(DateTime.parse(iso).toLocal());
+  if (diff.inMinutes < 1) {
+    return 'Just now';
+  }
+  if (diff.inHours < 1) {
+    return '${diff.inMinutes} min ago';
+  }
+  if (diff.inDays < 1) {
+    return '${diff.inHours} hr ago';
+  }
+  return '${diff.inDays} days ago';
+}
 
 void pushNotification(AppNotification notification) {
   mockNotifications.insert(0, notification);

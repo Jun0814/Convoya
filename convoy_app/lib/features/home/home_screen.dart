@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:convoy_app/core/api/api.dart';
+import 'package:convoy_app/core/api/session_data.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/format.dart';
@@ -15,6 +17,7 @@ import 'package:convoy_app/features/authentication/auth_session.dart';
 import 'package:convoy_app/features/club/club_data.dart';
 import 'package:convoy_app/features/event/event_card.dart';
 import 'package:convoy_app/features/event/event_data.dart';
+import 'package:convoy_app/features/notification/notification_data.dart';
 import 'package:convoy_app/features/notification/notification_screen.dart';
 
 class Activity {
@@ -29,25 +32,6 @@ class Activity {
   final IconData icon;
 }
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-const List<Activity> mockActivities = [
-  Activity(
-    title: 'Hafiz invited you to Motor Drive Group',
-    timeAgo: '1 hour ago',
-    icon: CupertinoIcons.person_add,
-  ),
-  Activity(
-    title: 'Sunset Espresso is on your map this Saturday',
-    timeAgo: 'Today',
-    icon: CupertinoIcons.calendar,
-  ),
-  Activity(
-    title: 'Roll To Mosque was published',
-    timeAgo: 'Yesterday',
-    icon: CupertinoIcons.map,
-  ),
-];
-
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -56,6 +40,23 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      await loadSession();
+    } on ApiException {
+      // The lists stay empty and the home screen still opens.
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _push(String route) {
     return pushAndRefresh(
       context: context,
@@ -214,10 +215,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 22),
           const SectionHeader(title: 'Recent activity'),
           const SizedBox(height: 8),
-          for (final activity in mockActivities) ...[
-            _ActivityTile(activity: activity),
-            const SizedBox(height: 8),
-          ],
+          if (mockNotifications.isEmpty)
+            Text('No activity yet.', style: Theme.of(context).textTheme.bodyMedium)
+          else
+            for (final note in mockNotifications.take(3)) ...[
+              _ActivityTile(
+                activity: Activity(
+                  title: note.title,
+                  timeAgo: note.timeAgo,
+                  icon: CupertinoIcons.bell,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
         ],
       ),
     );

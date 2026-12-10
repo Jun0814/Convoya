@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:uuid/uuid.dart';
 
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
@@ -63,25 +62,24 @@ class _AddCarScreenState extends State<AddCarScreen> {
       return;
     }
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final message = await addCar(
+      brand: _brand.text.trim(),
+      model: _model.text.trim(),
+      variant: _variant.text.trim(),
+      year: int.parse(_year.text.trim()),
+      engineCc: int.parse(_cc.text.trim()),
+      hp: int.parse(_hp.text.trim()),
+      nm: int.parse(_nm.text.trim()),
+      photoPath: _photoPath,
+    );
     if (!mounted) {
       return;
     }
-
-    mockCars.insert(
-      0,
-      UserCar(
-        id: const Uuid().v4(),
-        brand: _brand.text.trim(),
-        model: _model.text.trim(),
-        variant: _variant.text.trim(),
-        year: int.parse(_year.text.trim()),
-        engineCc: int.parse(_cc.text.trim()),
-        hp: int.parse(_hp.text.trim()),
-        nm: int.parse(_nm.text.trim()),
-        photoPath: _photoPath,
-      ),
-    );
+    if (message != null) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     context.pop('car');
   }
 

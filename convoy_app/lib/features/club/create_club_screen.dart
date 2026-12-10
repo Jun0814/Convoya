@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:uuid/uuid.dart';
 
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/utils/pick_photo.dart';
@@ -71,33 +70,22 @@ class _CreateClubScreenState extends ConsumerState<CreateClubScreen> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!mounted) {
-      return;
-    }
-
-    final user = ref.read(authSessionProvider);
-    final handle = normalizeHandle(_handleController.text);
-    final club = Club(
-      id: const Uuid().v4(),
-      handle: handle,
+    final message = await createClub(
+      handle: normalizeHandle(_handleController.text),
       name: _nameController.text.trim(),
       description: _descriptionController.text.trim(),
       isPublic: _isPublic,
-      ownerId: user?.id ?? 'local-user',
-      ownerName: user?.name ?? 'You',
-      isMember: true,
-      memberCount: 1,
-      meetCount: 0,
-      memberNames: [user?.name ?? 'You'],
       coverPath: _coverPath,
+      invites: _invites,
     );
-    mockClubs.insert(0, club);
-    sendClubInvites(
-      club: club,
-      fromName: user?.name ?? 'You',
-      usernames: _invites,
-    );
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     context.pop('created');
   }
 

@@ -7,15 +7,43 @@ import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/core/widgets/walkie_button.dart';
 import 'package:convoy_app/features/event/event_data.dart';
+import 'package:convoy_app/features/event/live_location.dart';
 
-class NavigationScreen extends StatelessWidget {
+class NavigationScreen extends StatefulWidget {
   const NavigationScreen({super.key, required this.eventId});
 
   final String eventId;
 
   @override
+  State<NavigationScreen> createState() => _NavigationScreenState();
+}
+
+class _NavigationScreenState extends State<NavigationScreen> {
+  final _live = LiveLocation();
+  List<LiveDriver> _drivers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _live.watch(
+      eventId: widget.eventId,
+      onUpdate: (drivers) {
+        if (mounted) {
+          setState(() => _drivers = drivers);
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _live.stop();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final event = findEventById(eventId);
+    final event = findEventById(widget.eventId);
     if (event == null) {
       return Scaffold(
         appBar: AppBar(),
@@ -27,7 +55,7 @@ class NavigationScreen extends StatelessWidget {
       );
     }
 
-    final drivers = driversFor(event.id);
+    final drivers = _drivers;
     final pins = [
       for (final driver in drivers)
         MapPin(

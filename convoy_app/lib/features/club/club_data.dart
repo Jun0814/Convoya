@@ -1,5 +1,4 @@
-import 'package:uuid/uuid.dart';
-
+import 'package:convoy_app/core/api/api.dart';
 import 'package:convoy_app/features/notification/notification_data.dart';
 
 class Club {
@@ -54,47 +53,52 @@ class ClubInvite {
   String status;
 }
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-final List<Club> mockClubs = [
-  Club(
-    id: 'club-gostreet',
-    handle: 'gostreetauto',
-    name: 'GoStreet Auto Official Club',
-    description: 'Weekend drives, shop talk, and the occasional sunrise meet.',
-    isPublic: true,
-    ownerId: 'gostreet',
-    ownerName: 'GoStreet',
-    isMember: false,
-    memberCount: 270,
-    meetCount: 2,
-    memberNames: ['GoStreet', 'Aina Rahman', 'Daniel Tan'],
-  ),
-  Club(
-    id: 'club-motor',
-    handle: 'motordrivegroup',
-    name: 'Motor Drive Group',
-    description: 'Drives, meets, and the long way home.',
-    isPublic: true,
-    ownerId: 'hafiz',
-    ownerName: 'Hafiz',
-    isMember: false,
-    memberCount: 195,
-    meetCount: 4,
-    memberNames: ['Hafiz', 'Mei Ling', 'Sarah Ong'],
-  ),
-];
+final List<Club> mockClubs = [];
+final List<ClubInvite> mockInvites = [];
 
-final List<ClubInvite> mockInvites = [
-  ClubInvite(
-    id: 'inv-motor',
-    clubId: 'club-motor',
-    clubName: 'Motor Drive Group',
-    handle: 'motordrivegroup',
-    fromName: 'Hafiz',
-    toUsername: 'you',
-    status: 'pending',
-  ),
-];
+Club _clubFrom(Map<String, dynamic> json) {
+  return Club(
+    id: json['id'] as String,
+    handle: json['handle'] as String,
+    name: json['name'] as String,
+    description: json['description'] as String? ?? '',
+    isPublic: json['isPublic'] as bool,
+    ownerId: json['ownerId'] as String,
+    ownerName: json['ownerName'] as String,
+    isMember: json['isMember'] as bool,
+    memberCount: json['memberCount'] as int,
+    meetCount: json['meetCount'] as int? ?? 0,
+    memberNames: (json['memberNames'] as List).cast<String>(),
+    coverPath: json['coverPath'] as String?,
+  );
+}
+
+Future<void> reloadClubs() async {
+  final data = await Api.get('/api/clubs');
+  final clubs = (data['clubs'] as List)
+      .map((item) => _clubFrom(item as Map<String, dynamic>))
+      .toList();
+  mockClubs
+    ..clear()
+    ..addAll(clubs);
+  final invites = await Api.get('/api/invites');
+  mockInvites
+    ..clear()
+    ..addAll(
+      (invites['invites'] as List).map((item) {
+        final json = item as Map<String, dynamic>;
+        return ClubInvite(
+          id: json['id'] as String,
+          clubId: json['clubId'] as String,
+          clubName: json['clubName'] as String,
+          handle: json['handle'] as String,
+          fromName: json['fromName'] as String,
+          toUsername: json['toUsername'] as String,
+          status: json['status'] as String,
+        );
+      }),
+    );
+}
 
 String normalizeHandle(String value) {
   return value.trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
@@ -138,64 +142,42 @@ List<Club> memberClubs() {
   return clubs;
 }
 
-void joinClub(Club club, String memberName) {
-  if (club.isMember) {
-    return;
-  }
-  club.isMember = true;
-  club.memberCount = club.memberCount + 1;
-  if (!club.memberNames.contains(memberName)) {
-    club.memberNames.insert(0, memberName);
-  }
+Future<String?> joinClub(Club club, String memberName) async {
+  return _run(() => Api.post('/api/clubs/${club.id}/join'));
 }
 
-void leaveClub(Club club, String memberName) {
-  if (!club.isMember) {
-    return;
-  }
-  club.isMember = false;
-  if (club.memberCount > 1) {
-    club.memberCount = club.memberCount - 1;
-  }
-  club.memberNames.remove(memberName);
+Future<String?> leaveClub(Club club, String memberName) async {
+  return _run(() => Api.post('/api/clubs/${club.id}/leave'));
 }
 
-void removeClubMember(Club club, String memberName) {
-  if (memberName == club.ownerName) {
-    return;
-  }
-  final removed = club.memberNames.remove(memberName);
-  if (!removed) {
-    return;
-  }
-  if (club.memberCount > 1) {
-    club.memberCount = club.memberCount - 1;
-  }
+Future<String?> removeClubMember(Club club, String memberName) async {
+  return _run(() => Api.delete('/api/clubs/${club.id}/members', {'name': memberName}));
 }
 
-void deleteClub(String id) {
-  mockClubs.removeWhere((club) => club.id == id);
-  mockInvites.removeWhere((invite) => invite.clubId == id);
+Future<String?> deleteClub(String id) async {
+  return _run(() => Api.delete('/api/clubs/$id'));
 }
 
-void acceptClubInvite(String inviteId, String memberName) {
-  final invite = findInviteById(inviteId);
-  if (invite == null || invite.status != 'pending') {
-    return;
-  }
-  invite.status = 'accepted';
-  final club = findClubById(invite.clubId);
-  if (club != null) {
-    joinClub(club, memberName);
-  }
+Future<String?> acceptClubInvite(String inviteId, String memberName) async {
+  final message = await _run(() => Api.post('/api/invites/$inviteId/accept'));
+  await reloadNotes();
+  return message;
 }
 
-void declineClubInvite(String inviteId) {
-  final invite = findInviteById(inviteId);
-  if (invite == null || invite.status != 'pending') {
-    return;
+Future<String?> declineClubInvite(String inviteId) async {
+  final message = await _run(() => Api.post('/api/invites/$inviteId/decline'));
+  await reloadNotes();
+  return message;
+}
+
+Future<String?> _run(Future<Map<String, dynamic>> Function() call) async {
+  try {
+    await call();
+    await reloadClubs();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
   }
-  invite.status = 'declined';
 }
 
 int pendingInvitesFor(String clubId) {
@@ -208,48 +190,35 @@ int pendingInvitesFor(String clubId) {
   return count;
 }
 
-// Records an invite and drops a note in the sender's notification list.
-// The other person would accept it on their own phone. This demo keeps
-// one incoming invite (Hafiz -> you) so Accept and Decline can be tried.
-void sendClubInvites({
-  required Club club,
-  required String fromName,
+Future<String?> sendClubInvites({
+  required String clubId,
   required List<String> usernames,
-}) {
-  for (final raw in usernames) {
-    final username = normalizeHandle(raw);
-    if (username.isEmpty || _pending(club.id, username)) {
-      continue;
-    }
-    final invite = ClubInvite(
-      id: const Uuid().v4(),
-      clubId: club.id,
-      clubName: club.name,
-      handle: club.handle,
-      fromName: fromName,
-      toUsername: username,
-      status: 'pending',
-    );
-    mockInvites.add(invite);
-    pushNotification(
-      AppNotification(
-        id: const Uuid().v4(),
-        title: 'Invitation sent',
-        message: '@$username was invited to ${club.name}.',
-        timeAgo: 'Just now',
-        isRead: false,
-      ),
-    );
-  }
+}) async {
+  return _run(
+    () => Api.post('/api/clubs/$clubId/invites', {'invites': usernames}),
+  );
 }
 
-bool _pending(String clubId, String username) {
-  for (final invite in mockInvites) {
-    if (invite.clubId == clubId &&
-        invite.toUsername == username &&
-        invite.status == 'pending') {
-      return true;
-    }
+Future<String?> createClub({
+  required String handle,
+  required String name,
+  required String description,
+  required bool isPublic,
+  String? coverPath,
+  List<String> invites = const [],
+}) async {
+  try {
+    await Api.post('/api/clubs', {
+      'handle': handle,
+      'name': name,
+      'description': description,
+      'isPublic': isPublic,
+      'coverUrl': coverPath ?? '',
+      'invites': invites,
+    });
+    await reloadClubs();
+    return null;
+  } on ApiException catch (error) {
+    return error.message;
   }
-  return false;
 }

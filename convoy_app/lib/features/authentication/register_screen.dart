@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:uuid/uuid.dart';
 
+import 'package:convoy_app/core/api/api.dart';
+import 'package:convoy_app/core/api/session_data.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/validators.dart';
 import 'package:convoy_app/core/widgets/custom_text_field.dart';
 import 'package:convoy_app/core/widgets/primary_button.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
-import 'package:convoy_app/features/profile/people.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -45,23 +45,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
 
     setState(() => _isLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) {
-      return;
-    }
-
-    final account = UserAccount(
-      id: const Uuid().v4(),
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-      username: _usernameController.text.trim().toLowerCase().replaceFirst(
-        RegExp(r'^@'),
-        '',
-      ),
+    final username = _usernameController.text.trim().toLowerCase().replaceFirst(
+      RegExp(r'^@'),
+      '',
     );
-    mockRegisteredAccount = account;
-    ref.read(authSessionProvider.notifier).signIn(account);
-    context.go('/home');
+    try {
+      final data = await Api.post('/api/register', {
+        'name': _nameController.text.trim(),
+        'email': _emailController.text.trim(),
+        'username': username,
+        'password': _passwordController.text,
+      });
+      Api.token = data['token'] as String;
+      ref
+          .read(authSessionProvider.notifier)
+          .signIn(accountFrom(data['user'] as Map<String, dynamic>));
+      await loadSession();
+      if (!mounted) {
+        return;
+      }
+      context.go('/home');
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
   }
 
   @override
@@ -88,7 +100,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'This demo keeps your account on the phone until you close the app.',
+                  'Your account is saved on the server.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
@@ -107,16 +119,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   hint: 'yourname',
                   textInputAction: TextInputAction.next,
                   autocorrect: false,
-                  validator: (value) {
-                    final format = Validators.username(value);
-                    if (format != null) {
-                      return format;
-                    }
-                    if (findPersonByUsername(value ?? '') != null) {
-                      return 'That username is taken.';
-                    }
-                    return null;
-                  },
+                  validator: Validators.username,
                 ),
                 const SizedBox(height: 6),
                 Text(

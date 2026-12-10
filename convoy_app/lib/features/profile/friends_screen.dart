@@ -16,12 +16,12 @@ class FriendsScreen extends ConsumerStatefulWidget {
 }
 
 class _FriendsScreenState extends ConsumerState<FriendsScreen> {
-  final _search = TextEditingController();
+  final _searchBox = TextEditingController();
   String _query = '';
 
   @override
   void dispose() {
-    _search.dispose();
+    _searchBox.dispose();
     super.dispose();
   }
 
@@ -38,8 +38,41 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     return people;
   }
 
-  void _add(Person person) {
-    addFriend(person.id);
+  Future<void> _search(String value) async {
+    setState(() => _query = value);
+    await lookupPeople(value);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _remove(Person person) async {
+    final message = await removeFriend(person.id);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _add(Person person) async {
+    final message = await addFriend(person.username);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    if (_query.trim().isNotEmpty) {
+      await lookupPeople(_query);
+    }
+    if (!mounted) {
+      return;
+    }
     setState(() {});
     ScaffoldMessenger.of(
       context,
@@ -63,9 +96,9 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
               8,
             ),
             child: TextField(
-              controller: _search,
+              controller: _searchBox,
               autocorrect: false,
-              onChanged: (value) => setState(() => _query = value),
+              onChanged: _search,
               decoration: const InputDecoration(
                 hintText: 'Search by name or email',
                 prefixIcon: Icon(CupertinoIcons.search),
@@ -127,8 +160,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                               const Text('Friends')
                             else if (friend)
                               TextButton(
-                                onPressed: () =>
-                                    setState(() => removeFriend(person.id)),
+                                onPressed: () => _remove(person),
                                 child: const Text('Remove'),
                               )
                             else

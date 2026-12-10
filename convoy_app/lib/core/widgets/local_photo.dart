@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-// Shows a photo saved on the phone. Falls back when the path is empty or broken.
+// Shows a Supabase photo URL, or a file still on the phone.
 class LocalPhoto extends StatelessWidget {
   const LocalPhoto({
     super.key,
@@ -22,8 +22,10 @@ class LocalPhoto extends StatelessWidget {
       return Center(child: fallback);
     }
 
-    return Image.file(
-      File(filePath),
+    return Image(
+      image: filePath.startsWith('http')
+          ? NetworkImage(filePath)
+          : FileImage(File(filePath)),
       fit: fit,
       width: double.infinity,
       height: double.infinity,

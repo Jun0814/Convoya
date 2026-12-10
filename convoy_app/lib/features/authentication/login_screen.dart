@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:convoy_app/core/api/api.dart';
+import 'package:convoy_app/core/api/session_data.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/validators.dart';
 import 'package:convoy_app/core/widgets/custom_text_field.dart';
@@ -36,29 +38,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
-    // Short wait so the loading spinner is visible in the demo.
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) {
-      return;
-    }
-
-    final email = _emailController.text.trim();
-    final registered = mockRegisteredAccount;
-    final UserAccount user;
-    if (registered != null &&
-        registered.email.toLowerCase() == email.toLowerCase()) {
-      user = registered;
-    } else {
-      user = UserAccount(
-        id: 'local-user',
-        name: displayNameFromEmail(email),
-        email: email,
-        username: usernameFromEmail(email),
+    try {
+      final data = await Api.post('/api/login', {
+        'email': _emailController.text.trim(),
+        'password': _passwordController.text,
+      });
+      Api.token = data['token'] as String;
+      ref
+          .read(authSessionProvider.notifier)
+          .signIn(accountFrom(data['user'] as Map<String, dynamic>));
+      await loadSession();
+      if (!mounted) {
+        return;
+      }
+      context.go('/home');
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
       );
     }
-
-    ref.read(authSessionProvider.notifier).signIn(user);
-    context.go('/home');
   }
 
   @override

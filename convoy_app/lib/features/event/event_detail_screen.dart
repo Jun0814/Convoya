@@ -70,10 +70,41 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!mounted || car == null) {
       return;
     }
-    joinEvent(event, carLabel: '${car.title} ${car.variant}');
+    final message = await joinEvent(event, carId: car.id);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {});
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('You joined the event')));
+  }
+
+  Future<void> _start(AppEvent event) async {
+    final message = await startEvent(event);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _leave(AppEvent event) async {
+    final message = await leaveEvent(event);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    setState(() {});
   }
 
   Future<void> _stop(AppEvent event) async {
@@ -87,7 +118,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!shouldStop || !mounted) {
       return;
     }
-    stopEvent(event);
+    final message = await stopEvent(event);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {});
   }
 
@@ -102,7 +140,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!shouldRemove || !mounted) {
       return;
     }
-    removeJoiner(event, joiner);
+    final message = await removeJoiner(event, joiner);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {});
   }
 
@@ -117,7 +162,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!shouldDelete || !mounted) {
       return;
     }
-    deleteEvent(event.id);
+    final message = await deleteEvent(event.id);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     context.pop();
   }
 
@@ -234,20 +286,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           if (event.hostedByMe && !event.started) ...[
             PrimaryButton(
               label: 'Start event',
-              onPressed: () {
-                startEvent(event);
-                setState(() {});
-              },
+              onPressed: () => _start(event),
             ),
             const SizedBox(height: 10),
           ],
           if (event.inMyList && event.started) ...[
             PrimaryButton(
-              label: isNavigating(event.id, 'You')
-                  ? 'Open navigation'
-                  : 'Start navigation',
+              label: 'Open navigation',
               onPressed: () async {
-                startNavigation(event, 'You');
                 await context.push('/event/${event.id}/navigate');
                 if (mounted) {
                   setState(() {});
@@ -266,10 +312,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           if (event.inMyList && !event.hostedByMe)
             SecondaryButton(
               label: 'Leave event',
-              onPressed: () {
-                leaveEvent(event);
-                setState(() {});
-              },
+              onPressed: () => _leave(event),
             ),
           if (event.hostedByMe && event.started) ...[
             SecondaryButton(label: 'Stop event', onPressed: () => _stop(event)),

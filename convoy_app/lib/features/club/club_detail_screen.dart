@@ -29,7 +29,6 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
   Future<void> _invite(Club club) async {
     final selected = <String>[];
     final username = ref.read(authSessionProvider)?.username;
-    final fromName = ref.read(authSessionProvider)?.name ?? 'You';
 
     await showModalBottomSheet<void>(
       context: context,
@@ -75,14 +74,11 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
                         label: 'Send invites',
                         onPressed: selected.isEmpty
                             ? null
-                            : () {
-                                sendClubInvites(
-                                  club: club,
-                                  fromName: fromName,
-                                  usernames: List<String>.from(selected),
-                                );
-                                Navigator.pop(sheetContext);
-                              },
+                            : () => _sendInvites(
+                                sheetContext,
+                                club,
+                                List<String>.from(selected),
+                              ),
                       ),
                     ),
                   ],
@@ -100,6 +96,51 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
     setState(() {});
   }
 
+  Future<void> _sendInvites(
+    BuildContext sheetContext,
+    Club club,
+    List<String> usernames,
+  ) async {
+    final message = await sendClubInvites(clubId: club.id, usernames: usernames);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    if (sheetContext.mounted) {
+      Navigator.pop(sheetContext);
+    }
+  }
+
+  Future<void> _join(Club club, String name) async {
+    final message = await joinClub(club, name);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('You joined the club')),
+    );
+  }
+
+  Future<void> _leave(Club club, String name) async {
+    final message = await leaveClub(club, name);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    setState(() {});
+  }
+
   Future<void> _removeMember(Club club, String name) async {
     final shouldRemove = await showConfirmDialog(
       context: context,
@@ -111,7 +152,14 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
     if (!shouldRemove || !mounted) {
       return;
     }
-    removeClubMember(club, name);
+    final message = await removeClubMember(club, name);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {});
   }
 
@@ -126,7 +174,14 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
     if (!shouldDelete || !mounted) {
       return;
     }
-    deleteClub(club.id);
+    final message = await deleteClub(club.id);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     context.pop('deleted');
   }
 
@@ -186,13 +241,7 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
           if (!club.isMember && club.isPublic)
             PrimaryButton(
               label: 'Join club',
-              onPressed: () {
-                joinClub(club, name);
-                setState(() {});
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('You joined the club')),
-                );
-              },
+              onPressed: () => _join(club, name),
             ),
           if (!club.isMember && !club.isPublic)
             Text(
@@ -213,10 +262,7 @@ class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
           if (club.isMember && !isOwner)
             SecondaryButton(
               label: 'Leave club',
-              onPressed: () {
-                leaveClub(club, name);
-                setState(() {});
-              },
+              onPressed: () => _leave(club, name),
             ),
           if (isOwner && pending > 0) ...[
             const SizedBox(height: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:convoy_app/core/api/api.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
 import 'package:convoy_app/features/club/club_data.dart';
@@ -35,12 +36,35 @@ class NotificationScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationScreenState extends ConsumerState<NotificationScreen> {
-  void _markAllRead() {
-    setState(() {
-      for (final item in mockNotifications) {
-        item.isRead = true;
+  Future<void> _markAllRead() async {
+    for (final item in mockNotifications) {
+      if (!item.isRead) {
+        await Api.post('/api/notifications/${item.id}/read');
       }
-    });
+    }
+    await reloadNotes();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _answer(AppNotification item, {required bool accept}) async {
+    final name = ref.read(authSessionProvider)?.name ?? 'You';
+    final message = accept
+        ? await acceptClubInvite(item.inviteId!, name)
+        : await declineClubInvite(item.inviteId!);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    await Api.post('/api/notifications/${item.id}/read');
+    await reloadNotes();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   String _message(AppNotification item) {
@@ -128,22 +152,11 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
                                 Row(
                                   children: [
                                     TextButton(
-                                      onPressed: () {
-                                        final name =
-                                            ref
-                                                .read(authSessionProvider)
-                                                ?.name ??
-                                            'You';
-                                        acceptClubInvite(item.inviteId!, name);
-                                        setState(() => item.isRead = true);
-                                      },
+                                      onPressed: () => _answer(item, accept: true),
                                       child: const Text('Accept'),
                                     ),
                                     TextButton(
-                                      onPressed: () {
-                                        declineClubInvite(item.inviteId!);
-                                        setState(() => item.isRead = true);
-                                      },
+                                      onPressed: () => _answer(item, accept: false),
                                       child: const Text('Decline'),
                                     ),
                                   ],

@@ -30,6 +30,11 @@
 	<string>Convoya uses the camera for your profile, club, and car photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Convoya uses your photos for your profile, club, and car.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

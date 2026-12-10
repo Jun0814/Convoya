@@ -69,7 +69,13 @@ class _InvitePickerState extends State<InvitePicker> {
         TextField(
           controller: _search,
           autocorrect: false,
-          onChanged: (value) => setState(() => _query = value),
+          onChanged: (value) async {
+            setState(() => _query = value);
+            await lookupPeople(value);
+            if (mounted) {
+              setState(() {});
+            }
+          },
           decoration: const InputDecoration(
             hintText: 'Search friends...',
             prefixIcon: Icon(CupertinoIcons.search),

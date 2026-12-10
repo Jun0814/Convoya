@@ -25,6 +25,16 @@ class _MapsScreenState extends State<MapsScreen> {
   double _extent = 0.30;
 
   @override
+  void initState() {
+    super.initState();
+    reloadEvents().then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    }).catchError((_) {});
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();

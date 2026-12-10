@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-// Opens the library or the camera and returns a file path.
-// Returns null when the user backs out or the picker fails.
+import 'package:convoy_app/core/api/api.dart';
+
+// Opens the library or the camera, uploads the photo, and returns its URL.
+// Returns null when the user backs out or the upload fails.
 Future<String?> pickPhoto(BuildContext context) async {
   final source = await showModalBottomSheet<ImageSource>(
     context: context,
@@ -39,12 +41,23 @@ Future<String?> pickPhoto(BuildContext context) async {
       maxWidth: 1600,
       imageQuality: 82,
     );
-    return file?.path;
-  } catch (error) {
+    final path = file?.path;
+    if (path == null || Api.token == null) {
+      return path;
+    }
+    return await Api.uploadPhoto(path);
+  } on ApiException catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not open photos.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
+    return null;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open photos.')),
+      );
     }
     return null;
   }

@@ -21,8 +21,10 @@ class ClubCover extends StatelessWidget {
               painter: _CoverPainter(),
               child: SizedBox.expand(),
             )
-          : Image.file(
-              File(path),
+          : Image(
+              image: path.startsWith('http')
+                  ? NetworkImage(path)
+                  : FileImage(File(path)),
               fit: BoxFit.cover,
               width: double.infinity,
               height: height,

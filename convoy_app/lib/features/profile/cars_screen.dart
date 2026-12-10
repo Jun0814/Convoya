@@ -37,7 +37,15 @@ class _CarsScreenState extends State<CarsScreen> {
     if (!shouldDelete || !mounted) {
       return;
     }
-    setState(() => deleteCar(car.id));
+    final message = await deleteCar(car.id);
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    setState(() {});
   }
 
   @override

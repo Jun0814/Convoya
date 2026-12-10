@@ -31,6 +31,11 @@ class _ClubScreenState extends State<ClubScreen> {
   void initState() {
     super.initState();
     _applyTab(widget.initialTab);
+    reloadClubs().then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    }).catchError((_) {});
   }
 
   @override
