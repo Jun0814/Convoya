@@ -442,7 +442,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: DemoMap(route: route, pins: pins),
+                  child: Map(route: route, pins: pins),
                 ),
                 if (!_isMeet && _stops.length >= 2)
                   Positioned(

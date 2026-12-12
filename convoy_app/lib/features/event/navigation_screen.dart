@@ -292,7 +292,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
       }
       final road = (data['points'] as List? ?? [])
           .map((item) {
-            final point = item as Map<String, dynamic>;
+            final point = item as dynamic;
             return LatLng(
               (point['x'] as num).toDouble(),
               (point['y'] as num).toDouble(),
@@ -300,7 +300,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
           })
           .toList();
       final steps = (data['steps'] as List? ?? []).map((item) {
-        final step = item as Map<String, dynamic>;
+        final step = item as dynamic;
         return RouteStep(
           instruction: step['instruction'] as String? ?? '',
           meters: (step['meters'] as num?)?.toInt() ?? 0,
@@ -526,7 +526,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: DemoMap(
+            child: Map(
               navigation: true,
               road: _road,
               pins: pins,

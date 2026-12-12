@@ -125,7 +125,7 @@ class _MapsScreenState extends State<MapsScreen> with LiveRefresh {
       body: Stack(
         children: [
           Positioned.fill(
-            child: DemoMap(
+            child: Map(
               google: true,
               myLocation: _here != null,
               here: _here,

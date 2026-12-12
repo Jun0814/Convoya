@@ -45,8 +45,8 @@ class RouteSummary {
 }
 
 // Real coordinates open Google Maps. Older 0–1 sample spots keep the drawing.
-class DemoMap extends StatelessWidget {
-  const DemoMap({
+class Map extends StatelessWidget {
+  const Map({
     super.key,
     this.route = const [],
     this.pins = const [],
@@ -253,7 +253,7 @@ class _LiveMapState extends State<_LiveMap> {
       });
       final road = (data['points'] as List? ?? [])
           .map((item) {
-            final point = item as Map<String, dynamic>;
+            final point = item as dynamic;
             return LatLng(
               (point['x'] as num).toDouble(),
               (point['y'] as num).toDouble(),
@@ -265,7 +265,7 @@ class _LiveMapState extends State<_LiveMap> {
       }
       setState(() => _road = road);
       final steps = (data['steps'] as List? ?? []).map((item) {
-        final step = item as Map<String, dynamic>;
+        final step = item as dynamic;
         return RouteStep(
           instruction: step['instruction'] as String? ?? '',
           meters: (step['meters'] as num?)?.toInt() ?? 0,

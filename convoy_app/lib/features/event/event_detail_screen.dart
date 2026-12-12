@@ -225,7 +225,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> with LiveRefresh 
             borderRadius: BorderRadius.circular(16),
             child: SizedBox(
               height: 180,
-              child: DemoMap(route: route, pins: pins),
+              child: Map(route: route, pins: pins),
             ),
           ),
           const SizedBox(height: 16),
