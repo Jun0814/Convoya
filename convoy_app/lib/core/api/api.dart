@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class Api {
-  static const base = 'https://convoya-qi1z.onrender.com/';
+  static const base = 'https://convoya-qi1z.onrender.com';
   static String? token;
 
   static Future<Map<String, dynamic>> get(String path) {
