@@ -26,9 +26,13 @@ io.on("connection", (socket) => {
   });
 
   socket.on("location", async (body) => {
-    const drivers = await saveLocation(socket.userId, body || {});
-    if (drivers) {
-      io.to(body.eventId).emit("locations", drivers);
+    try {
+      const drivers = await saveLocation(socket.userId, body || {});
+      if (drivers) {
+        io.to(body.eventId).emit("locations", drivers);
+      }
+    } catch (error) {
+      console.error(error);
     }
   });
 });

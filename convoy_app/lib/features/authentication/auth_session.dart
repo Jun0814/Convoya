@@ -17,10 +17,6 @@ class UserAccount {
   final String? photoPath;
 }
 
-// MOCK DATA ONLY — Replace with backend integration in a later phase.
-// The account created on the Register screen. Closing the app forgets it.
-UserAccount? mockRegisteredAccount;
-
 // Turns "june@email.com" into "June" for the demo login.
 String displayNameFromEmail(String email) {
   final raw = email.split('@').first.trim();
@@ -83,12 +79,6 @@ class AuthSession extends Notifier<UserAccount?> {
       photoPath: photoPath ?? user.photoPath,
     );
     state = updated;
-
-    final registered = mockRegisteredAccount;
-    if (registered != null &&
-        registered.email.toLowerCase() == updated.email.toLowerCase()) {
-      mockRegisteredAccount = updated;
-    }
   }
 
   void signOut() {

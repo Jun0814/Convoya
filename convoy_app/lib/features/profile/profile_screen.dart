@@ -11,6 +11,7 @@ import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
 import 'package:convoy_app/core/utils/pick_photo.dart';
 import 'package:convoy_app/core/widgets/confirm_dialog.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
 import 'package:convoy_app/features/profile/garage.dart';
@@ -23,7 +24,13 @@ class ProfileScreen extends ConsumerStatefulWidget {
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen> with LiveRefresh {
+  @override
+  void initState() {
+    super.initState();
+    watchServer(loadSession);
+  }
+
   Future<void> _changePhoto() async {
     final path = await pickPhoto(context);
     if (!mounted || path == null) {
@@ -88,8 +95,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final name = user?.name ?? 'Driver';
     final email = user?.email ?? '';
     final username = user?.username ?? 'driver';
-    final carCount = mockCars.length;
-    final friendCount = mockFriends.length;
+    final carCount = dataCars.length;
+    final friendCount = dataFriends.length;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),

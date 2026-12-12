@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:convoy_app/core/api/api.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/features/event/event_data.dart';
 
@@ -32,27 +35,58 @@ class _PlaceSearch extends StatefulWidget {
 
 class _PlaceSearchState extends State<_PlaceSearch> {
   final _controller = TextEditingController();
+  Timer? _wait;
   String _query = '';
+  List<MapPlace> _results = [];
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
+    _wait?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  List<MapPlace> get _results {
-    final text = _query.trim().toLowerCase();
+  void _search(String value) {
+    _wait?.cancel();
+    setState(() {
+      _query = value;
+      _error = null;
+    });
+    final text = value.trim();
     if (text.isEmpty) {
-      return samplePlaces;
+      setState(() => _results = []);
+      return;
     }
-    final matches = <MapPlace>[];
-    for (final place in samplePlaces) {
-      if (place.name.toLowerCase().contains(text) ||
-          place.address.toLowerCase().contains(text)) {
-        matches.add(place);
+    _wait = Timer(const Duration(milliseconds: 350), () async {
+      setState(() => _loading = true);
+      try {
+        final data = await Api.get('/api/places?q=${Uri.encodeQueryComponent(text)}');
+        final places = (data['places'] as List).map((item) {
+          final json = item as Map<String, dynamic>;
+          return MapPlace(
+            name: json['name'] as String,
+            address: json['address'] as String? ?? '',
+            x: (json['x'] as num).toDouble(),
+            y: (json['y'] as num).toDouble(),
+          );
+        }).toList();
+        if (mounted) {
+          setState(() {
+            _results = places;
+            _loading = false;
+          });
+        }
+      } on ApiException catch (error) {
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _error = error.message;
+          });
+        }
       }
-    }
-    return matches;
+    });
   }
 
   @override
@@ -74,7 +108,7 @@ class _PlaceSearchState extends State<_PlaceSearch> {
             controller: _controller,
             autofocus: true,
             textInputAction: TextInputAction.search,
-            onChanged: (value) => setState(() => _query = value),
+            onChanged: _search,
             decoration: InputDecoration(
               hintText: 'Search for a location...',
               prefixIcon: const Icon(CupertinoIcons.search),
@@ -83,7 +117,7 @@ class _PlaceSearchState extends State<_PlaceSearch> {
                   : IconButton(
                       onPressed: () {
                         _controller.clear();
-                        setState(() => _query = '');
+                        _search('');
                       },
                       icon: const Icon(CupertinoIcons.xmark_circle_fill),
                     ),
@@ -93,14 +127,24 @@ class _PlaceSearchState extends State<_PlaceSearch> {
         const SizedBox(height: 8),
         ListTile(
           leading: const Icon(CupertinoIcons.location_fill),
-          title: const Text('Use current location'),
+          title: const Text('Kuala Lumpur'),
           subtitle: Text(placeCurrent.address),
           onTap: () => Navigator.pop(context, placeCurrent),
         ),
         const Divider(height: 1),
         Expanded(
-          child: results.isEmpty
-              ? const Center(child: Text('No places match that search.'))
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? Center(child: Text(_error!))
+              : results.isEmpty
+              ? Center(
+                  child: Text(
+                    _query.trim().isEmpty
+                        ? 'Search for a place in Malaysia.'
+                        : 'No places match that search.',
+                  ),
+                )
               : ListView.builder(
                   itemCount: results.length,
                   itemBuilder: (context, index) {

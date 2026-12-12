@@ -8,7 +8,7 @@ import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/utils/ios_pickers.dart';
 import 'package:convoy_app/core/widgets/custom_text_field.dart';
-import 'package:convoy_app/core/widgets/demo_map.dart';
+import 'package:convoy_app/core/widgets/map.dart';
 import 'package:convoy_app/core/widgets/local_photo.dart';
 import 'package:convoy_app/core/widgets/mode_switch.dart';
 import 'package:convoy_app/core/widgets/secondary_button.dart';
@@ -58,8 +58,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     final now = DateTime.now();
     _start = DateTime(now.year, now.month, now.day, now.hour + 2);
     _end = _start.add(const Duration(hours: 3));
-    if (mockCars.isNotEmpty) {
-      _carId = mockCars.first.id;
+    if (dataCars.isNotEmpty) {
+      _carId = dataCars.first.id;
     }
   }
 
@@ -96,8 +96,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     setState(() {
       _error = null;
       _step += 1;
-      if (_carId == null && mockCars.isNotEmpty) {
-        _carId = mockCars.first.id;
+      if (_carId == null && dataCars.isNotEmpty) {
+        _carId = dataCars.first.id;
       }
     });
   }
@@ -412,6 +412,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       pins.add(
         MapPin(
           point: _meetPlace!.point,
+          label: _meetPlace!.name,
           child: const _NumberPin(number: '1'),
         ),
       );
@@ -420,6 +421,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         pins.add(
           MapPin(
             point: _stops[i].place.point,
+            label: _stops[i].place.name,
             child: _NumberPin(number: '${i + 1}'),
           ),
         );
@@ -587,7 +589,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
         const SizedBox(height: 16),
         Text('Your car', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
-        if (mockCars.isEmpty) ...[
+        if (dataCars.isEmpty) ...[
           const Text('Add a car before you publish this event.'),
           const SizedBox(height: 10),
           SecondaryButton(
@@ -598,14 +600,14 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                 return;
               }
               setState(() {
-                if (mockCars.isNotEmpty) {
-                  _carId = mockCars.first.id;
+                if (dataCars.isNotEmpty) {
+                  _carId = dataCars.first.id;
                 }
               });
             },
           ),
         ] else
-          for (final item in mockCars)
+          for (final item in dataCars)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _CarChoice(

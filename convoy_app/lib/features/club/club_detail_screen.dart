@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/widgets/confirm_dialog.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/core/widgets/primary_button.dart';
@@ -25,7 +26,14 @@ class ClubDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<ClubDetailScreen> createState() => _ClubDetailScreenState();
 }
 
-class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen> {
+class _ClubDetailScreenState extends ConsumerState<ClubDetailScreen>
+    with LiveRefresh {
+  @override
+  void initState() {
+    super.initState();
+    watchServer(reloadClubs);
+  }
+
   Future<void> _invite(Club club) async {
     final selected = <String>[];
     final username = ref.read(authSessionProvider)?.username;

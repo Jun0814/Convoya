@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Convoya uses the microphone for the group radio while you are navigating.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Convoya connects to the server on this Wi-Fi.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Convoya uses your location to guide you to the next stop and show you to the group.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Convoya uses the camera for your profile, club, and car photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

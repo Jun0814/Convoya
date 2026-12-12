@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
 import 'package:convoy_app/core/widgets/app_card.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/mode_switch.dart';
 import 'package:convoy_app/core/widgets/primary_button.dart';
@@ -21,7 +22,7 @@ class ClubScreen extends StatefulWidget {
   State<ClubScreen> createState() => _ClubScreenState();
 }
 
-class _ClubScreenState extends State<ClubScreen> {
+class _ClubScreenState extends State<ClubScreen> with LiveRefresh {
   final _searchController = TextEditingController();
   String _mode = 'My Clubs';
   String _query = '';
@@ -31,11 +32,7 @@ class _ClubScreenState extends State<ClubScreen> {
   void initState() {
     super.initState();
     _applyTab(widget.initialTab);
-    reloadClubs().then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    }).catchError((_) {});
+    watchServer(reloadClubs);
   }
 
   @override
@@ -88,7 +85,7 @@ class _ClubScreenState extends State<ClubScreen> {
   Widget build(BuildContext context) {
     final browsing = _mode == 'Browse';
     final visible = <Club>[];
-    for (final club in mockClubs) {
+    for (final club in dataClubs) {
       final inTab = browsing ? club.isPublic && !club.isMember : club.isMember;
       if (inTab && _matches(club)) {
         visible.add(club);

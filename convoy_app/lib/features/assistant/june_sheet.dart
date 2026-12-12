@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:convoy_app/app/app_theme.dart';
+import 'package:convoy_app/core/api/api.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/widgets/app_card.dart';
@@ -45,7 +46,7 @@ class _JuneChatState extends State<_JuneChat> {
     super.dispose();
   }
 
-  void _send([String? preset]) {
+  Future<void> _send([String? preset]) async {
     final text = (preset ?? _input.text).trim();
     if (text.isEmpty) {
       return;
@@ -54,27 +55,78 @@ class _JuneChatState extends State<_JuneChat> {
     setState(() => _messages.add(_Msg.user(text)));
     _jump();
     final reply = _replyFor(text);
-    Future<void>.delayed(const Duration(milliseconds: 280), () {
+    if (reply != null) {
+      setState(() => _messages.add(reply));
+      _jump();
+      return;
+    }
+    await _ask(text);
+  }
+
+  Future<void> _pickEvent(AppEvent event) async {
+    setState(() => _messages.add(_Msg.user(event.name)));
+    if (event.kind != EventKind.drive || event.places.length < 2) {
+      setState(() {
+        _messages.add(
+          _Msg.june(
+            '${event.name} is a car meet, so it has one gathering spot. Pick a drive if you want a stop added to the route.',
+          ),
+        );
+      });
+      _jump();
+      return;
+    }
+    await _ask('Suggest a few stops along this drive.', event: event);
+  }
+
+  Future<void> _ask(String message, {AppEvent? event}) async {
+    final thinking = _Msg.june('One moment.');
+    setState(() => _messages.add(thinking));
+    _jump();
+    try {
+      final data = await Api.post('/api/june', {
+        'message': message,
+        'places': event == null
+            ? const <String>[]
+            : [for (final place in event.places) place.name],
+      });
+      final stops = (data['places'] as List? ?? []).map((item) {
+        final json = item as Map<String, dynamic>;
+        return MapPlace(
+          name: json['name'] as String,
+          address: json['address'] as String? ?? '',
+          x: (json['x'] as num).toDouble(),
+          y: (json['y'] as num).toDouble(),
+        );
+      }).toList();
+      final reply = _Msg.june(
+        data['reply'] as String? ?? 'Here are a few places.',
+        event: event,
+        stops: stops.isEmpty ? null : stops,
+      );
       if (!mounted) {
         return;
       }
-      setState(() => _messages.add(reply));
-      _jump();
-    });
-  }
-
-  void _pickEvent(AppEvent event) {
-    setState(() => _messages.add(_Msg.user(event.name)));
-    final reply = event.kind == EventKind.drive && event.places.length >= 2
-        ? _Msg.june(
-            'From ${event.places.first.name} to ${event.places.last.name}, these sit along the way.',
-            event: event,
-            stops: suggestStops(event),
-          )
-        : _Msg.june(
-            '${event.name} is a car meet, so it has one gathering spot. Pick a drive if you want a stop added to the route.',
-          );
-    setState(() => _messages.add(reply));
+      setState(() {
+        final index = _messages.indexOf(thinking);
+        if (index >= 0) {
+          _messages[index] = reply;
+        } else {
+          _messages.add(reply);
+        }
+      });
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        final index = _messages.indexOf(thinking);
+        final reply = _Msg.june(error.message);
+        if (index >= 0) {
+          _messages[index] = reply;
+        }
+      });
+    }
     _jump();
   }
 
@@ -116,7 +168,7 @@ class _JuneChatState extends State<_JuneChat> {
     });
   }
 
-  _Msg _replyFor(String text) {
+  _Msg? _replyFor(String text) {
     final q = text.toLowerCase();
     if (q.contains('stop') ||
         (q.contains('suggest') &&
@@ -158,9 +210,7 @@ class _JuneChatState extends State<_JuneChat> {
         'Open Maps and tap Create. Choose Car Meet or Drive, then add the name, time, and place or route. On the last step, pick the car you are taking.',
       );
     }
-    return _Msg.june(
-      'I can walk you through creating or joining a club, creating or joining an event, and starting an event. I can also suggest a stop for a drive.',
-    );
+    return null;
   }
 
   @override

@@ -14,8 +14,9 @@ class Person {
   final String email;
 }
 
-final List<Person> mockPeople = [];
-final List<String> mockFriendIds = [];
+final List<Person> dataPeople = [];
+final List<String> dataFriendIds = [];
+final List<String> dataRequestedIds = [];
 
 Person personFrom(Map<String, dynamic> json) {
   return Person(
@@ -31,10 +32,10 @@ Future<void> reloadFriends() async {
   final friends = (data['friends'] as List)
       .map((item) => personFrom(item as Map<String, dynamic>))
       .toList();
-  mockFriendIds
+  dataFriendIds
     ..clear()
     ..addAll(friends.map((person) => person.id));
-  mockPeople
+  dataPeople
     ..clear()
     ..addAll(friends);
 }
@@ -46,20 +47,26 @@ Future<void> lookupPeople(String query) async {
     return;
   }
   final data = await Api.get('/api/people?q=${Uri.encodeQueryComponent(text)}');
-  final found = (data['people'] as List)
-      .map((item) => personFrom(item as Map<String, dynamic>))
-      .toList();
-  mockPeople.removeWhere((person) => !mockFriendIds.contains(person.id));
-  for (final person in found) {
-    mockPeople.removeWhere((item) => item.id == person.id);
-    mockPeople.add(person);
+  final found = (data['people'] as List).cast<Map<String, dynamic>>();
+  dataPeople.removeWhere((person) => !dataFriendIds.contains(person.id));
+  for (final json in found) {
+    final person = personFrom(json);
+    dataPeople.removeWhere((item) => item.id == person.id);
+    dataPeople.add(person);
+    if (json['request'] == 'sent') {
+      if (!dataRequestedIds.contains(person.id)) {
+        dataRequestedIds.add(person.id);
+      }
+    } else {
+      dataRequestedIds.remove(person.id);
+    }
   }
 }
 
-List<Person> get mockFriends {
+List<Person> get dataFriends {
   final friends = <Person>[];
-  for (final person in mockPeople) {
-    if (mockFriendIds.contains(person.id)) {
+  for (final person in dataPeople) {
+    if (dataFriendIds.contains(person.id)) {
       friends.add(person);
     }
   }
@@ -67,7 +74,11 @@ List<Person> get mockFriends {
 }
 
 bool isFriend(String id) {
-  return mockFriendIds.contains(id);
+  return dataFriendIds.contains(id);
+}
+
+bool isRequested(String id) {
+  return dataRequestedIds.contains(id);
 }
 
 Future<String?> addFriend(String username) async {
@@ -92,7 +103,7 @@ Future<String?> removeFriend(String id) async {
 
 Person? findPersonByUsername(String username) {
   final key = username.trim().toLowerCase().replaceAll('@', '');
-  for (final person in mockPeople) {
+  for (final person in dataPeople) {
     if (person.username == key) {
       return person;
     }
@@ -107,7 +118,7 @@ List<Person> searchPeople(String query) {
     return const [];
   }
   final matches = <Person>[];
-  for (final person in mockPeople) {
+  for (final person in dataPeople) {
     if (person.name.toLowerCase().contains(text) ||
         person.email.toLowerCase().contains(text) ||
         person.username.contains(text)) {

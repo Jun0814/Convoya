@@ -16,9 +16,11 @@ class MapPlace {
   final String name;
   final String address;
 
-  // Fractions of the demo map, from 0 to 1.
+  // Latitude and longitude.
   final double x;
   final double y;
+
+  bool get isReal => y.abs() > 2;
 
   Offset get point => Offset(x, y);
 }
@@ -119,112 +121,13 @@ class AppEvent {
 }
 
 const MapPlace placeCurrent = MapPlace(
-  name: 'Current location',
-  address: 'Kuala Lumpur',
-  x: 0.47,
-  y: 0.48,
+  name: 'Kuala Lumpur',
+  address: 'City centre, Kuala Lumpur',
+  x: 3.1390,
+  y: 101.6869,
 );
 
-const MapPlace placeTeknologi = MapPlace(
-  name: 'Jalan Teknologi 2',
-  address: 'Jalan Teknologi 2, Kuala Lumpur',
-  x: 0.46,
-  y: 0.62,
-);
-
-const MapPlace placeGenting = MapPlace(
-  name: 'Genting Highlands',
-  address: 'Genting Highlands, Pahang, Malaysia',
-  x: 0.70,
-  y: 0.16,
-);
-
-const MapPlace placeGentingOutlets = MapPlace(
-  name: 'Genting Highlands Premium Outlets',
-  address: 'KM13, 69000 Genting Highlands, Pahang',
-  x: 0.66,
-  y: 0.20,
-);
-
-const MapPlace placeGentingSempah = MapPlace(
-  name: 'Genting Sempah',
-  address: 'Genting Sempah, Bentong, Pahang',
-  x: 0.62,
-  y: 0.24,
-);
-
-const MapPlace placeGentingSky = MapPlace(
-  name: 'Genting SkyWorlds Hotel',
-  address: 'Genting Highlands, Pahang, Malaysia',
-  x: 0.74,
-  y: 0.18,
-);
-
-const MapPlace placeUtar = MapPlace(
-  name: 'Universiti Tunku Abdul Rahman',
-  address: 'Jalan Sungai Long, Kajang',
-  x: 0.56,
-  y: 0.44,
-);
-
-const MapPlace placeWilayah = MapPlace(
-  name: 'Masjid Wilayah',
-  address: 'Jalan Duta, Kuala Lumpur',
-  x: 0.36,
-  y: 0.32,
-);
-
-const MapPlace placeDuta = MapPlace(
-  name: 'Jalan Duta',
-  address: 'Jalan Duta, Kuala Lumpur',
-  x: 0.30,
-  y: 0.40,
-);
-
-const MapPlace placeTandang = MapPlace(
-  name: 'Lorong Tandang',
-  address: 'Lorong Tandang B, Petaling Jaya',
-  x: 0.26,
-  y: 0.56,
-);
-
-const MapPlace placeP10 = MapPlace(
-  name: 'Jalan P10/18',
-  address: 'Taman Perindustrian, Selangor',
-  x: 0.32,
-  y: 0.74,
-);
-
-const MapPlace placeKlcc = MapPlace(
-  name: 'KLCC',
-  address: 'Kuala Lumpur City Centre',
-  x: 0.52,
-  y: 0.38,
-);
-
-const MapPlace placeBatuCaves = MapPlace(
-  name: 'Batu Caves',
-  address: 'Gombak, Selangor',
-  x: 0.50,
-  y: 0.14,
-);
-
-const List<MapPlace> samplePlaces = [
-  placeTeknologi,
-  placeGenting,
-  placeGentingOutlets,
-  placeGentingSempah,
-  placeGentingSky,
-  placeUtar,
-  placeWilayah,
-  placeDuta,
-  placeTandang,
-  placeP10,
-  placeKlcc,
-  placeBatuCaves,
-];
-
-final List<AppEvent> mockEvents = [];
+final List<AppEvent> dataEvents = [];
 
 AppEvent _eventFrom(Map<String, dynamic> json) {
   final kind = json['kind'] == 'car_meet' ? EventKind.carMeet : EventKind.drive;
@@ -273,7 +176,7 @@ Future<void> reloadEvents() async {
   final events = (data['events'] as List)
       .map((item) => _eventFrom(item as Map<String, dynamic>))
       .toList();
-  mockEvents
+  dataEvents
     ..clear()
     ..addAll(events);
 }
@@ -321,7 +224,7 @@ Future<String?> createEvent({
 }
 
 AppEvent? findEventById(String id) {
-  for (final event in mockEvents) {
+  for (final event in dataEvents) {
     if (event.id == id) {
       return event;
     }
@@ -331,7 +234,7 @@ AppEvent? findEventById(String id) {
 
 List<AppEvent> myEvents() {
   final events = <AppEvent>[];
-  for (final event in mockEvents) {
+  for (final event in dataEvents) {
     if (event.inMyList) {
       events.add(event);
     }
@@ -362,7 +265,6 @@ Future<String?> stopEvent(AppEvent event) async {
   return _eventCall(() => Api.post('/api/events/${event.id}/stop'));
 }
 
-// Inserts a stop before the destination and refreshes the distance.
 Future<bool> addStop(AppEvent event, MapPlace place) async {
   if (event.kind != EventKind.drive || event.places.length < 2) {
     return false;
@@ -382,35 +284,6 @@ Future<bool> addStop(AppEvent event, MapPlace place) async {
   } on ApiException {
     return false;
   }
-}
-
-List<MapPlace> suggestStops(AppEvent event) {
-  if (event.places.length < 2) {
-    return const [];
-  }
-  final used = event.places.map((place) => place.name).toSet();
-  final start = event.places.first;
-  final end = event.places.last;
-  final midX = (start.x + end.x) / 2;
-  final midY = (start.y + end.y) / 2;
-  final candidates = samplePlaces
-      .where((place) => !used.contains(place.name))
-      .toList();
-  candidates.sort((a, b) {
-    final aScore = _near(a, midX, midY);
-    final bScore = _near(b, midX, midY);
-    return aScore.compareTo(bScore);
-  });
-  if (candidates.length <= 3) {
-    return candidates;
-  }
-  return candidates.sublist(0, 3);
-}
-
-double _near(MapPlace place, double x, double y) {
-  final dx = place.x - x;
-  final dy = place.y - y;
-  return dx * dx + dy * dy;
 }
 
 Future<String?> deleteEvent(String id) async {
@@ -451,13 +324,29 @@ int estimateKm(List<MapPlace> places) {
   if (places.length < 2) {
     return 0;
   }
+  final real = places.any((place) => place.isReal);
   var km = 0.0;
   for (var i = 1; i < places.length; i++) {
-    final dx = places[i].x - places[i - 1].x;
-    final dy = places[i].y - places[i - 1].y;
-    km += sqrt(dx * dx + dy * dy) * 160;
+    if (real) {
+      km += _kmBetween(places[i - 1], places[i]);
+    } else {
+      final dx = places[i].x - places[i - 1].x;
+      final dy = places[i].y - places[i - 1].y;
+      km += sqrt(dx * dx + dy * dy) * 160;
+    }
   }
   return km.round();
+}
+
+double _kmBetween(MapPlace from, MapPlace to) {
+  const earth = 6371.0;
+  double rad(double degrees) => degrees * pi / 180;
+  final dLat = rad(to.x - from.x);
+  final dLng = rad(to.y - from.y);
+  final h =
+      pow(sin(dLat / 2), 2) +
+      cos(rad(from.x)) * cos(rad(to.x)) * pow(sin(dLng / 2), 2);
+  return 2 * earth * asin(sqrt(h));
 }
 
 int estimateMinutes(int km) {
@@ -468,6 +357,12 @@ int estimateMinutes(int km) {
 }
 
 double distanceFromCentre(MapPlace place) {
+  if (place.isReal) {
+    return _kmBetween(
+      place,
+      const MapPlace(name: 'KL', address: '', x: 3.1390, y: 101.6869),
+    );
+  }
   const centreX = 0.47;
   const centreY = 0.50;
   final dx = place.x - centreX;

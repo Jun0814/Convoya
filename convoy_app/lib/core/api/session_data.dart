@@ -28,11 +28,12 @@ Future<void> loadSession() {
 
 void clearSession() {
   Api.token = null;
-  mockClubs.clear();
-  mockInvites.clear();
-  mockEvents.clear();
-  mockCars.clear();
-  mockPeople.clear();
-  mockFriendIds.clear();
-  mockNotifications.clear();
+  dataClubs.clear();
+  dataInvites.clear();
+  dataEvents.clear();
+  dataCars.clear();
+  dataPeople.clear();
+  dataFriendIds.clear();
+  dataRequestedIds.clear();
+  dataNotifications.clear();
 }

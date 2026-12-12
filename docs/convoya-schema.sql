@@ -147,6 +147,17 @@ create table "DriverLocation" (
   constraint "DriverLocation_speed" check ("speedKmh" >= 0)
 );
 
+create table "FriendRequest" (
+  "friendRequestId" uuid primary key default gen_random_uuid(),
+  "fromUserId" uuid not null references "User" ("userId") on delete restrict,
+  "toUserId" uuid not null references "User" ("userId") on delete restrict,
+  "status" varchar(20) not null default 'pending',
+  "createdAt" timestamptz not null default now(),
+  constraint "FriendRequest_not_self" check ("fromUserId" <> "toUserId"),
+  constraint "FriendRequest_status" check ("status" in ('pending', 'accepted', 'declined')),
+  constraint "FriendRequest_unique_pair" unique ("fromUserId", "toUserId")
+);
+
 create table "Notification" (
   "notificationId" uuid primary key default gen_random_uuid(),
   "userId" uuid not null references "User" ("userId") on delete restrict,
@@ -154,6 +165,7 @@ create table "Notification" (
   "message" text not null,
   "isRead" boolean not null default false,
   "clubInviteId" uuid references "ClubInvite" ("clubInviteId") on delete set null,
+  "friendRequestId" uuid references "FriendRequest" ("friendRequestId") on delete set null,
   "eventId" uuid references "Event" ("eventId") on delete set null,
   "createdAt" timestamptz not null default now()
 );

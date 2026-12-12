@@ -5,6 +5,7 @@ import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
 import 'package:convoy_app/core/widgets/app_card.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/confirm_dialog.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/local_photo.dart';
@@ -17,7 +18,13 @@ class CarsScreen extends StatefulWidget {
   State<CarsScreen> createState() => _CarsScreenState();
 }
 
-class _CarsScreenState extends State<CarsScreen> {
+class _CarsScreenState extends State<CarsScreen> with LiveRefresh {
+  @override
+  void initState() {
+    super.initState();
+    watchServer(reloadCars);
+  }
+
   Future<void> _add() {
     return pushAndRefresh(
       context: context,
@@ -57,7 +64,7 @@ class _CarsScreenState extends State<CarsScreen> {
           IconButton(onPressed: _add, icon: const Icon(CupertinoIcons.plus)),
         ],
       ),
-      body: mockCars.isEmpty
+      body: dataCars.isEmpty
           ? EmptyState(
               icon: CupertinoIcons.car_detailed,
               title: 'No cars yet',
@@ -72,9 +79,9 @@ class _CarsScreenState extends State<CarsScreen> {
                 AppSpacing.page,
                 24,
               ),
-              itemCount: mockCars.length,
+              itemCount: dataCars.length,
               itemBuilder: (context, index) {
-                final car = mockCars[index];
+                final car = dataCars[index];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: AppCard(

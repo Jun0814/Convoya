@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:convoy_app/core/api/api.dart';
 import 'package:convoy_app/core/api/session_data.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
@@ -11,6 +10,7 @@ import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/utils/greeting.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
 import 'package:convoy_app/core/widgets/app_card.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/core/widgets/section_header.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
@@ -39,22 +39,11 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with LiveRefresh {
   @override
   void initState() {
     super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    try {
-      await loadSession();
-    } on ApiException {
-      // The lists stay empty and the home screen still opens.
-    }
-    if (mounted) {
-      setState(() {});
-    }
+    watchServer(loadSession);
   }
 
   Future<void> _push(String route) {
@@ -215,10 +204,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 22),
           const SectionHeader(title: 'Recent activity'),
           const SizedBox(height: 8),
-          if (mockNotifications.isEmpty)
+          if (dataNotifications.isEmpty)
             Text('No activity yet.', style: Theme.of(context).textTheme.bodyMedium)
           else
-            for (final note in mockNotifications.take(3)) ...[
+            for (final note in dataNotifications.take(3)) ...[
               _ActivityTile(
                 activity: Activity(
                   title: note.title,

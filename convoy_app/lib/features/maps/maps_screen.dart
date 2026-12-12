@@ -1,11 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import 'package:convoy_app/app/app_theme.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/utils/navigation.dart';
-import 'package:convoy_app/core/widgets/demo_map.dart';
+import 'package:convoy_app/core/widgets/map.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/mode_switch.dart';
 import 'package:convoy_app/features/event/event_card.dart';
 import 'package:convoy_app/features/event/event_data.dart';
@@ -17,21 +20,39 @@ class MapsScreen extends StatefulWidget {
   State<MapsScreen> createState() => _MapsScreenState();
 }
 
-class _MapsScreenState extends State<MapsScreen> {
+class _MapsScreenState extends State<MapsScreen> with LiveRefresh {
   final _search = TextEditingController();
   String _mode = 'Mine';
   String _kind = 'All';
   String _query = '';
   double _extent = 0.30;
+  LatLng? _here;
 
   @override
   void initState() {
     super.initState();
-    reloadEvents().then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    }).catchError((_) {});
+    watchServer(reloadEvents);
+    _locate();
+  }
+
+  Future<void> _locate() async {
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    final allowed =
+        permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse;
+    if (!allowed || !mounted) {
+      return;
+    }
+    final position = await Geolocator.getCurrentPosition();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _here = LatLng(position.latitude, position.longitude);
+    });
   }
 
   @override
@@ -43,7 +64,7 @@ class _MapsScreenState extends State<MapsScreen> {
   List<AppEvent> get _visible {
     final events = <AppEvent>[];
     final text = _query.trim().toLowerCase();
-    for (final event in mockEvents) {
+    for (final event in dataEvents) {
       final mine = _mode == 'Mine';
       if (mine && !event.inMyList) {
         continue;
@@ -98,29 +119,18 @@ class _MapsScreenState extends State<MapsScreen> {
     final eased = drag * drag * (3 - 2 * drag);
     final tracked = aboveSheet + (aboveNav - aboveSheet) * eased;
     final buttonBottom = tracked < aboveNav ? aboveNav : tracked;
-    final pins = <MapPin>[];
-    for (final event in events) {
-      final place = event.pinPlace;
-      if (place == null) {
-        continue;
-      }
-      pins.add(
-        MapPin(
-          point: place.point,
-          child: _EventPin(
-            label: event.name,
-            kind: event.kind,
-            onTap: () => _open(event),
-          ),
-        ),
-      );
-    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF050505),
       body: Stack(
         children: [
-          Positioned.fill(child: DemoMap(pins: pins)),
+          Positioned.fill(
+            child: DemoMap(
+              google: true,
+              myLocation: _here != null,
+              here: _here,
+            ),
+          ),
           Positioned(
             left: 16,
             right: 16,
@@ -302,61 +312,6 @@ class _CreateButton extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EventPin extends StatelessWidget {
-  const _EventPin({
-    required this.label,
-    required this.kind,
-    required this.onTap,
-  });
-
-  final String label;
-  final EventKind kind;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 88,
-        child: Column(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1E),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white),
-              ),
-              child: Icon(
-                kind == EventKind.carMeet
-                    ? CupertinoIcons.car_detailed
-                    : CupertinoIcons.location_solid,
-                size: 14,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: appFont,
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
         ),
       ),
     );

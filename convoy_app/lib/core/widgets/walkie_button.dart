@@ -8,7 +8,9 @@ enum _Talk { idle, holding, latched }
 
 // Mic that lives on the map. Hold to talk, or tap to leave it open.
 class WalkieButton extends StatefulWidget {
-  const WalkieButton({super.key});
+  const WalkieButton({super.key, this.onTalk});
+
+  final ValueChanged<bool>? onTalk;
 
   @override
   State<WalkieButton> createState() => _WalkieButtonState();
@@ -19,15 +21,18 @@ class _WalkieButtonState extends State<WalkieButton> {
 
   bool get _live => _talk != _Talk.idle;
 
+  void _set(_Talk next) {
+    setState(() => _talk = next);
+    widget.onTalk?.call(next != _Talk.idle);
+  }
+
   void _toggle() {
-    setState(() {
-      _talk = _talk == _Talk.latched ? _Talk.idle : _Talk.latched;
-    });
+    _set(_talk == _Talk.latched ? _Talk.idle : _Talk.latched);
     HapticFeedback.selectionClick();
   }
 
   void _holdStart() {
-    setState(() => _talk = _Talk.holding);
+    _set(_Talk.holding);
     HapticFeedback.mediumImpact();
   }
 
@@ -35,7 +40,7 @@ class _WalkieButtonState extends State<WalkieButton> {
     if (_talk != _Talk.holding) {
       return;
     }
-    setState(() => _talk = _Talk.idle);
+    _set(_Talk.idle);
     HapticFeedback.selectionClick();
   }
 

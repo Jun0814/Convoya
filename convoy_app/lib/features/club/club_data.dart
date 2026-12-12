@@ -53,8 +53,8 @@ class ClubInvite {
   String status;
 }
 
-final List<Club> mockClubs = [];
-final List<ClubInvite> mockInvites = [];
+final List<Club> dataClubs = [];
+final List<ClubInvite> dataInvites = [];
 
 Club _clubFrom(Map<String, dynamic> json) {
   return Club(
@@ -78,11 +78,11 @@ Future<void> reloadClubs() async {
   final clubs = (data['clubs'] as List)
       .map((item) => _clubFrom(item as Map<String, dynamic>))
       .toList();
-  mockClubs
+  dataClubs
     ..clear()
     ..addAll(clubs);
   final invites = await Api.get('/api/invites');
-  mockInvites
+  dataInvites
     ..clear()
     ..addAll(
       (invites['invites'] as List).map((item) {
@@ -106,7 +106,7 @@ String normalizeHandle(String value) {
 
 bool handleTaken(String handle) {
   final key = normalizeHandle(handle);
-  for (final club in mockClubs) {
+  for (final club in dataClubs) {
     if (club.handle == key) {
       return true;
     }
@@ -115,7 +115,7 @@ bool handleTaken(String handle) {
 }
 
 Club? findClubById(String id) {
-  for (final club in mockClubs) {
+  for (final club in dataClubs) {
     if (club.id == id) {
       return club;
     }
@@ -124,7 +124,7 @@ Club? findClubById(String id) {
 }
 
 ClubInvite? findInviteById(String id) {
-  for (final invite in mockInvites) {
+  for (final invite in dataInvites) {
     if (invite.id == id) {
       return invite;
     }
@@ -134,7 +134,7 @@ ClubInvite? findInviteById(String id) {
 
 List<Club> memberClubs() {
   final clubs = <Club>[];
-  for (final club in mockClubs) {
+  for (final club in dataClubs) {
     if (club.isMember) {
       clubs.add(club);
     }
@@ -182,7 +182,7 @@ Future<String?> _run(Future<Map<String, dynamic>> Function() call) async {
 
 int pendingInvitesFor(String clubId) {
   var count = 0;
-  for (final invite in mockInvites) {
+  for (final invite in dataInvites) {
     if (invite.clubId == clubId && invite.status == 'pending') {
       count = count + 1;
     }

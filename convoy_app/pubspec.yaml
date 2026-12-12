@@ -41,6 +41,9 @@ dependencies:
   image_picker: ^1.2.4
   http: ^1.6.0
   socket_io_client: ^3.1.2
+  google_maps_flutter: ^2.14.0
+  geolocator: ^14.0.2
+  agora_rtc_engine: ^6.6.4
 
 dev_dependencies:
   flutter_test:

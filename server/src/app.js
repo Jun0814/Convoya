@@ -4,6 +4,8 @@ const multer = require("multer");
 
 const { query } = require("./db");
 const { uploadPhoto } = require("./storage");
+const { searchPlaces, buildRoute, askJune } = require("./google");
+const { voiceToken } = require("./voice");
 const {
   hashPassword,
   checkPassword,
@@ -40,6 +42,38 @@ function createApp() {
       }
       const url = await uploadPhoto(req.file.buffer, req.file.mimetype, req.userId);
       res.status(201).json({ url });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/places", auth, async (req, res, next) => {
+    try {
+      const text = String(req.query.q || "").trim();
+      if (!text) {
+        return fail(res, 400, "Type a place to search.");
+      }
+      res.json({ places: await searchPlaces(text) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/routes", auth, async (req, res, next) => {
+    try {
+      res.json(await buildRoute(req.body.places));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/june", auth, async (req, res, next) => {
+    try {
+      const message = String(req.body.message || "").trim();
+      if (!message) {
+        return fail(res, 400, "Ask June something.");
+      }
+      res.json(await askJune(message, req.body.places));
     } catch (error) {
       next(error);
     }
@@ -185,10 +219,16 @@ function createApp() {
         [req.userId, like],
       );
       const friendIds = await friendIdSet(req.userId);
+      const requests = await requestSets(req.userId);
       res.json({
         people: rows.rows.map((row) => ({
           ...publicUser(row),
           isFriend: friendIds.has(row.userId),
+          request: requests.sent.has(row.userId)
+            ? "sent"
+            : requests.received.has(row.userId)
+              ? "received"
+              : null,
         })),
       });
     } catch (error) {
@@ -219,12 +259,87 @@ function createApp() {
       if (!friend || friend.userId === req.userId) {
         return fail(res, 404, "No one uses that username.");
       }
-      await query(
-        `insert into "Friendship" ("userId", "friendId") values ($1, $2)
-         on conflict ("userId", "friendId") do nothing`,
+      const already = await query(
+        `select 1 from "Friendship" where "userId" = $1 and "friendId" = $2`,
         [req.userId, friend.userId],
       );
-      res.status(201).json({ friend: publicUser(friend) });
+      if (already.rowCount > 0) {
+        return fail(res, 409, "You are already friends.");
+      }
+      const incoming = await query(
+        `select * from "FriendRequest"
+         where "fromUserId" = $1 and "toUserId" = $2 and "status" = 'pending'`,
+        [friend.userId, req.userId],
+      );
+      if (incoming.rowCount > 0) {
+        await acceptFriendRequest(incoming.rows[0]);
+        return res.status(201).json({ friend: publicUser(friend), status: "accepted" });
+      }
+      const previous = await query(
+        `select * from "FriendRequest" where "fromUserId" = $1 and "toUserId" = $2`,
+        [req.userId, friend.userId],
+      );
+      if (previous.rowCount > 0 && previous.rows[0].status === "pending") {
+        return res.status(201).json({ friend: publicUser(friend), status: "pending" });
+      }
+      let requestId;
+      if (previous.rowCount > 0) {
+        requestId = previous.rows[0].friendRequestId;
+        await query(
+          `update "FriendRequest" set "status" = 'pending' where "friendRequestId" = $1`,
+          [requestId],
+        );
+      } else {
+        const created = await query(
+          `insert into "FriendRequest" ("fromUserId", "toUserId", "status")
+           values ($1, $2, 'pending')
+           returning "friendRequestId"`,
+          [req.userId, friend.userId],
+        );
+        requestId = created.rows[0].friendRequestId;
+      }
+      const me = await mustUser(req.userId);
+      await query(
+        `insert into "Notification" ("userId", "title", "message", "friendRequestId")
+         values ($1, 'Friend request', $2, $3)`,
+        [friend.userId, `${me.name} wants to add you as a friend.`, requestId],
+      );
+      res.status(201).json({ friend: publicUser(friend), status: "pending" });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/friends/:id/accept", auth, async (req, res, next) => {
+    try {
+      const found = await query(
+        `select * from "FriendRequest"
+         where "friendRequestId" = $1 and "toUserId" = $2 and "status" = 'pending'`,
+        [req.params.id, req.userId],
+      );
+      const row = found.rows[0];
+      if (!row) {
+        return fail(res, 404, "Friend request not found.");
+      }
+      await acceptFriendRequest(row);
+      res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/friends/:id/decline", auth, async (req, res, next) => {
+    try {
+      const updated = await query(
+        `update "FriendRequest" set "status" = 'declined'
+         where "friendRequestId" = $1 and "toUserId" = $2 and "status" = 'pending'
+         returning "friendRequestId"`,
+        [req.params.id, req.userId],
+      );
+      if (updated.rowCount === 0) {
+        return fail(res, 404, "Friend request not found.");
+      }
+      res.json({ ok: true });
     } catch (error) {
       next(error);
     }
@@ -233,7 +348,9 @@ function createApp() {
   app.delete("/api/friends/:id", auth, async (req, res, next) => {
     try {
       await query(
-        `delete from "Friendship" where "userId" = $1 and "friendId" = $2`,
+        `delete from "Friendship"
+         where ("userId" = $1 and "friendId" = $2)
+            or ("userId" = $2 and "friendId" = $1)`,
         [req.userId, req.params.id],
       );
       res.json({ ok: true });
@@ -653,6 +770,51 @@ function createApp() {
     }
   });
 
+  app.get("/api/events/:id/locations", auth, async (req, res, next) => {
+    try {
+      const event = await oneEvent(req.params.id);
+      if (!event || !event.started) {
+        return fail(res, 403, "Start the drive before sharing location.");
+      }
+      if (!(await isGoing(event.eventId, req.userId))) {
+        return fail(res, 403, "Join this drive to share location.");
+      }
+      res.json({ drivers: await listLocations(event.eventId) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/events/:id/location", auth, async (req, res, next) => {
+    try {
+      const drivers = await saveLocation(req.userId, {
+        ...req.body,
+        eventId: req.params.id,
+      });
+      if (!drivers) {
+        return fail(res, 403, "Start the drive before sharing location.");
+      }
+      res.json({ drivers });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/events/:id/voice", auth, async (req, res, next) => {
+    try {
+      const event = await oneEvent(req.params.id);
+      if (!event || !event.started) {
+        return fail(res, 403, "Start the drive before using the radio.");
+      }
+      if (!(await isGoing(event.eventId, req.userId))) {
+        return fail(res, 403, "Join this drive to use the radio.");
+      }
+      res.json(voiceToken(event.eventId, req.userId));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/events/:id/start", auth, async (req, res, next) => {
     try {
       const updated = await query(
@@ -767,7 +929,11 @@ function createApp() {
   app.get("/api/notifications", auth, async (req, res, next) => {
     try {
       const rows = await query(
-        `select * from "Notification" where "userId" = $1 order by "createdAt" desc`,
+        `select n.*, r."status" as "friendStatus"
+         from "Notification" n
+         left join "FriendRequest" r on r."friendRequestId" = n."friendRequestId"
+         where n."userId" = $1
+         order by n."createdAt" desc`,
         [req.userId],
       );
       res.json({ notifications: rows.rows.map(noteJson) });
@@ -868,6 +1034,47 @@ async function mustUser(userId) {
 async function friendIdSet(userId) {
   const rows = await query(`select "friendId" from "Friendship" where "userId" = $1`, [userId]);
   return new Set(rows.rows.map((row) => row.friendId));
+}
+
+async function requestSets(userId) {
+  const rows = await query(
+    `select "fromUserId", "toUserId" from "FriendRequest"
+     where "status" = 'pending' and ("fromUserId" = $1 or "toUserId" = $1)`,
+    [userId],
+  );
+  const sent = new Set();
+  const received = new Set();
+  for (const row of rows.rows) {
+    if (row.fromUserId === userId) {
+      sent.add(row.toUserId);
+    } else {
+      received.add(row.fromUserId);
+    }
+  }
+  return { sent, received };
+}
+
+async function acceptFriendRequest(row) {
+  await query(
+    `update "FriendRequest" set "status" = 'accepted' where "friendRequestId" = $1`,
+    [row.friendRequestId],
+  );
+  await query(
+    `insert into "Friendship" ("userId", "friendId") values ($1, $2)
+     on conflict ("userId", "friendId") do nothing`,
+    [row.fromUserId, row.toUserId],
+  );
+  await query(
+    `insert into "Friendship" ("userId", "friendId") values ($1, $2)
+     on conflict ("userId", "friendId") do nothing`,
+    [row.toUserId, row.fromUserId],
+  );
+  const accepter = await mustUser(row.toUserId);
+  await query(
+    `insert into "Notification" ("userId", "title", "message")
+     values ($1, 'Friend request', $2)`,
+    [row.fromUserId, `${accepter.name} accepted your friend request.`],
+  );
 }
 
 async function oneClub(id) {
@@ -1029,6 +1236,8 @@ function noteJson(row) {
     message: row.message,
     isRead: row.isRead,
     inviteId: row.clubInviteId,
+    friendRequestId: row.friendRequestId,
+    friendStatus: row.friendStatus || null,
     createdAt: row.createdAt,
   };
 }

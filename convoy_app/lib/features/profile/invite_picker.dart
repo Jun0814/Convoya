@@ -37,7 +37,7 @@ class _InvitePickerState extends State<InvitePicker> {
 
   List<Person> get _people {
     final excluded = widget.excludeUsername?.toLowerCase();
-    final source = _query.trim().isEmpty ? mockFriends : searchPeople(_query);
+    final source = _query.trim().isEmpty ? dataFriends : searchPeople(_query);
     final people = <Person>[];
     for (final person in source) {
       if (person.username == excluded) {

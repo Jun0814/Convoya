@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
 import 'package:convoy_app/features/authentication/auth_session.dart';
 import 'package:convoy_app/features/profile/people.dart';
@@ -15,9 +16,15 @@ class FriendsScreen extends ConsumerStatefulWidget {
   ConsumerState<FriendsScreen> createState() => _FriendsScreenState();
 }
 
-class _FriendsScreenState extends ConsumerState<FriendsScreen> {
+class _FriendsScreenState extends ConsumerState<FriendsScreen> with LiveRefresh {
   final _searchBox = TextEditingController();
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    watchServer(() => lookupPeople(_query));
+  }
 
   @override
   void dispose() {
@@ -27,7 +34,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
 
   List<Person> get _people {
     final username = ref.read(authSessionProvider)?.username;
-    final source = _query.trim().isEmpty ? mockFriends : searchPeople(_query);
+    final source = _query.trim().isEmpty ? dataFriends : searchPeople(_query);
     final people = <Person>[];
     for (final person in source) {
       if (person.username == username) {
@@ -76,7 +83,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     setState(() {});
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('${person.name} is now a friend')));
+    ).showSnackBar(SnackBar(content: Text('Friend request sent to ${person.name}')));
   }
 
   @override
@@ -163,6 +170,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                                 onPressed: () => _remove(person),
                                 child: const Text('Remove'),
                               )
+                            else if (isRequested(person.id))
+                              const Text('Requested')
                             else
                               TextButton(
                                 onPressed: () => _add(person),

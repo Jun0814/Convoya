@@ -9,6 +9,8 @@ class AppNotification {
     required this.timeAgo,
     required this.isRead,
     this.inviteId,
+    this.friendRequestId,
+    this.friendStatus,
   });
 
   final String id;
@@ -19,9 +21,11 @@ class AppNotification {
 
   // Set when this row is a club invite the user can accept or decline.
   final String? inviteId;
+  final String? friendRequestId;
+  String? friendStatus;
 }
 
-final List<AppNotification> mockNotifications = [];
+final List<AppNotification> dataNotifications = [];
 
 Future<void> reloadNotes() async {
   final data = await Api.get('/api/notifications');
@@ -34,9 +38,11 @@ Future<void> reloadNotes() async {
       timeAgo: _timeAgo(json['createdAt'] as String?),
       isRead: json['isRead'] as bool,
       inviteId: json['inviteId'] as String?,
+      friendRequestId: json['friendRequestId'] as String?,
+      friendStatus: json['friendStatus'] as String?,
     );
   }).toList();
-  mockNotifications
+  dataNotifications
     ..clear()
     ..addAll(notes);
 }
@@ -59,12 +65,12 @@ String _timeAgo(String? iso) {
 }
 
 void pushNotification(AppNotification notification) {
-  mockNotifications.insert(0, notification);
+  dataNotifications.insert(0, notification);
 }
 
 int unreadNotificationCount() {
   var count = 0;
-  for (final item in mockNotifications) {
+  for (final item in dataNotifications) {
     if (!item.isRead) {
       count = count + 1;
     }

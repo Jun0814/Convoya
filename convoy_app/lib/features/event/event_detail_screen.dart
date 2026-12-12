@@ -6,7 +6,8 @@ import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/theme/app_spacing.dart';
 import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/widgets/confirm_dialog.dart';
-import 'package:convoy_app/core/widgets/demo_map.dart';
+import 'package:convoy_app/core/widgets/live_refresh.dart';
+import 'package:convoy_app/core/widgets/map.dart';
 import 'package:convoy_app/core/widgets/empty_state.dart';
 import 'package:convoy_app/core/widgets/local_photo.dart';
 import 'package:convoy_app/core/widgets/member_avatar.dart';
@@ -26,9 +27,15 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
-class _EventDetailScreenState extends State<EventDetailScreen> {
+class _EventDetailScreenState extends State<EventDetailScreen> with LiveRefresh {
+  @override
+  void initState() {
+    super.initState();
+    watchServer(reloadEvents);
+  }
+
   Future<void> _join(AppEvent event) async {
-    if (mockCars.isEmpty) {
+    if (dataCars.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Add a car in your profile first.')),
       );
@@ -53,7 +60,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   style: Theme.of(sheetContext).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
-                for (final car in mockCars)
+                for (final car in dataCars)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: _JoinCarRow(
@@ -194,6 +201,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       pins.add(
         MapPin(
           point: event.places[i].point,
+          label: event.places[i].name,
           child: _IndexPin(number: '${i + 1}'),
         ),
       );

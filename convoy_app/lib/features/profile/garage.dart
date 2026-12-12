@@ -28,7 +28,7 @@ class UserCar {
   String get specs => '$year  ·  $engineCc cc  ·  $hp HP  ·  $nm NM';
 }
 
-final List<UserCar> mockCars = [];
+final List<UserCar> dataCars = [];
 
 UserCar _carFrom(Map<String, dynamic> json) {
   return UserCar(
@@ -49,7 +49,7 @@ Future<void> reloadCars() async {
   final cars = (data['cars'] as List)
       .map((item) => _carFrom(item as Map<String, dynamic>))
       .toList();
-  mockCars
+  dataCars
     ..clear()
     ..addAll(cars);
 }
@@ -87,7 +87,7 @@ bool carAlreadyAdded(String brand, String model, String variant) {
   final brandKey = key(brand);
   final modelKey = key(model);
   final variantKey = key(variant);
-  for (final car in mockCars) {
+  for (final car in dataCars) {
     if (key(car.brand) == brandKey &&
         key(car.model) == modelKey &&
         key(car.variant) == variantKey) {
@@ -98,7 +98,7 @@ bool carAlreadyAdded(String brand, String model, String variant) {
 }
 
 UserCar? findCarById(String id) {
-  for (final car in mockCars) {
+  for (final car in dataCars) {
     if (car.id == id) {
       return car;
     }

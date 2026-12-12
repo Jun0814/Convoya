@@ -173,6 +173,31 @@ test("register, login, club, car, and event", async () => {
     .set(auth);
   assert.equal(started.status, 200);
 
+  process.env.AGORA_APP_ID = "0123456789abcdef0123456789abcdef";
+  process.env.AGORA_APP_CERTIFICATE = "fedcba9876543210fedcba9876543210";
+  const locked = await request(app).post(`/api/events/${event.body.event.id}/voice`);
+  assert.equal(locked.status, 401);
+  const voice = await request(app)
+    .post(`/api/events/${event.body.event.id}/voice`)
+    .set(auth);
+  assert.equal(voice.status, 200);
+  assert.equal(voice.body.channel, event.body.event.id);
+  assert.equal(typeof voice.body.token, "string");
+  assert.ok(voice.body.token.length > 20);
+
+  const hiddenDrivers = await request(app).get(
+    `/api/events/${event.body.event.id}/locations`,
+  );
+  assert.equal(hiddenDrivers.status, 401);
+  const shared = await request(app)
+    .post(`/api/events/${event.body.event.id}/location`)
+    .set(auth)
+    .send({ mapX: 3.14, mapY: 101.69, speedKmh: 36 });
+  assert.equal(shared.status, 200);
+  assert.equal(shared.body.drivers.length, 1);
+  assert.equal(shared.body.drivers[0].name, "June");
+  assert.equal(shared.body.drivers[0].speedKmh, 36);
+
   const listed = await request(app).get("/api/events").set(auth);
   const saved = listed.body.events.find((item) => item.id === event.body.event.id);
   assert.equal(saved.started, true);
@@ -184,9 +209,28 @@ test("register, login, club, car, and event", async () => {
     .set(auth)
     .send({ username: "aina" });
   assert.equal(added.status, 201);
+  assert.equal(added.body.status, "pending");
+  const before = await request(app).get("/api/friends").set(auth);
+  assert.equal(before.body.friends.length, 0);
+  const ainaNotes = await request(app)
+    .get("/api/notifications")
+    .set({ Authorization: `Bearer ${aina}` });
+  const friendNote = ainaNotes.body.notifications.find((item) => item.friendRequestId);
+  assert.equal(friendNote.title, "Friend request");
   const people = await request(app).get("/api/people?q=aina").set(auth);
   assert.equal(people.body.people.length, 1);
-  assert.equal(people.body.people[0].isFriend, true);
+  assert.equal(people.body.people[0].isFriend, false);
+  assert.equal(people.body.people[0].request, "sent");
+  const friendAccepted = await request(app)
+    .post(`/api/friends/${friendNote.friendRequestId}/accept`)
+    .set({ Authorization: `Bearer ${aina}` });
+  assert.equal(friendAccepted.status, 200);
+  const juneFriends = await request(app).get("/api/friends").set(auth);
+  const ainaFriends = await request(app)
+    .get("/api/friends")
+    .set({ Authorization: `Bearer ${aina}` });
+  assert.equal(juneFriends.body.friends.length, 1);
+  assert.equal(ainaFriends.body.friends.length, 1);
 
   const extra = await request(app)
     .post(`/api/clubs/${club.body.club.id}/invites`)
@@ -200,6 +244,11 @@ test("register, login, club, car, and event", async () => {
     .send({ name: "June Lee" });
   assert.equal(renamed.status, 200);
   assert.equal(renamed.body.user.name, "June Lee");
+
+  const hidden = await request(app).get("/api/places?q=klcc");
+  assert.equal(hidden.status, 401);
+  const blank = await request(app).get("/api/places").set(auth);
+  assert.equal(blank.status, 400);
 
   const noPhoto = await request(app).post("/api/photos");
   assert.equal(noPhoto.status, 401);
