@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:convoy_app/core/api/api.dart';
+import 'package:convoy_app/core/widgets/dismiss_keyboard.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/features/event/event_data.dart';
 
@@ -44,6 +45,7 @@ class _PlaceSearchState extends State<_PlaceSearch> {
   @override
   void dispose() {
     _wait?.cancel();
+    dismissKeyboard();
     _controller.dispose();
     super.dispose();
   }
@@ -108,6 +110,7 @@ class _PlaceSearchState extends State<_PlaceSearch> {
             controller: _controller,
             autofocus: true,
             textInputAction: TextInputAction.search,
+            onTapOutside: (_) => dismissKeyboard(),
             onChanged: _search,
             decoration: InputDecoration(
               hintText: 'Search for a location...',

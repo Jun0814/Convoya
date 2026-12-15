@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:convoy_app/app/not_found_screen.dart';
+import 'package:convoy_app/core/widgets/dismiss_keyboard.dart';
 import 'package:convoy_app/core/widgets/main_shell.dart';
 import 'package:convoy_app/features/authentication/forgot_password_screen.dart';
 import 'package:convoy_app/features/authentication/login_screen.dart';
@@ -33,6 +34,7 @@ Page<void> _still(GoRouterState state, Widget child) {
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
+  observers: [HideKeyboardOnLeave()],
   errorBuilder: (context, state) => const NotFoundScreen(),
   routes: [
     GoRoute(

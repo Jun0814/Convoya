@@ -6,6 +6,7 @@ import 'package:convoy_app/core/api/api.dart';
 import 'package:convoy_app/core/theme/app_colors.dart';
 import 'package:convoy_app/core/utils/format.dart';
 import 'package:convoy_app/core/widgets/app_card.dart';
+import 'package:convoy_app/core/widgets/dismiss_keyboard.dart';
 import 'package:convoy_app/features/event/event_data.dart';
 
 // Local replies for the trip planner. A later phase sends the same chat to Gemini.
@@ -41,6 +42,7 @@ class _JuneChatState extends State<_JuneChat> {
 
   @override
   void dispose() {
+    dismissKeyboard();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -325,6 +327,7 @@ class _JuneChatState extends State<_JuneChat> {
                     child: TextField(
                       controller: _input,
                       textInputAction: TextInputAction.send,
+                      onTapOutside: (_) => dismissKeyboard(),
                       onSubmitted: (_) => _send(),
                       decoration: const InputDecoration(
                         hintText: 'Ask June...',

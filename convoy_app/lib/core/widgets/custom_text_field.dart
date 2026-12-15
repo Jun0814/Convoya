@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class CustomTextField extends StatelessWidget {
+import 'package:convoy_app/core/widgets/dismiss_keyboard.dart';
+
+class CustomTextField extends StatefulWidget {
   const CustomTextField({
     super.key,
     required this.controller,
@@ -41,31 +43,51 @@ class CustomTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
 
   @override
+  State<CustomTextField> createState() => _CustomTextFieldState();
+}
+
+class _CustomTextFieldState extends State<CustomTextField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    if (_focus.hasFocus) {
+      dismissKeyboard();
+    }
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      validator: validator,
-      textCapitalization: textCapitalization,
-      autocorrect: autocorrect,
-      enableSuggestions: autocorrect,
-      maxLines: maxLines,
-      maxLength: maxLength,
-      onChanged: onChanged,
-      inputFormatters: inputFormatters,
+      controller: widget.controller,
+      focusNode: _focus,
+      onTapOutside: (_) => dismissKeyboard(),
+      obscureText: widget.obscureText,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      validator: widget.validator,
+      textCapitalization: widget.textCapitalization,
+      autocorrect: widget.autocorrect,
+      enableSuggestions: widget.autocorrect,
+      maxLines: widget.maxLines,
+      maxLength: widget.maxLength,
+      onChanged: widget.onChanged,
+      inputFormatters: widget.inputFormatters,
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        prefixIcon: prefixIcon == null ? null : Icon(prefixIcon),
-        prefixText: prefixText,
-        suffixIcon: onToggleObscure == null
+        labelText: widget.label,
+        hintText: widget.hint,
+        prefixIcon: widget.prefixIcon == null ? null : Icon(widget.prefixIcon),
+        prefixText: widget.prefixText,
+        suffixIcon: widget.onToggleObscure == null
             ? null
             : IconButton(
-                onPressed: onToggleObscure,
+                onPressed: widget.onToggleObscure,
                 icon: Icon(
-                  obscureText ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                  widget.obscureText
+                      ? CupertinoIcons.eye
+                      : CupertinoIcons.eye_slash,
                 ),
               ),
       ),

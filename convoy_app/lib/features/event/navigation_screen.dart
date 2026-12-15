@@ -25,8 +25,35 @@ class NavigationScreen extends StatefulWidget {
   State<NavigationScreen> createState() => _NavigationScreenState();
 }
 
-class _NavigationScreenState extends State<NavigationScreen> {
+/// Remembers the stop for this drive while the app stays open. Leaving
+/// navigation and opening it again continues from here.
+class _StopMemory {
+  static final List<String> _ids = [];
+  static final List<int> _indexes = [];
+
+  static int? read(String id) {
+    final at = _ids.indexOf(id);
+    if (at < 0) {
+      return null;
+    }
+    return _indexes[at];
+  }
+
+  static void write(String id, int index) {
+    final at = _ids.indexOf(id);
+    if (at < 0) {
+      _ids.add(id);
+      _indexes.add(index);
+      return;
+    }
+    _indexes[at] = index;
+  }
+}
+
+class _NavigationScreenState extends State<NavigationScreen>
+    with SingleTickerProviderStateMixin {
   static const _arriveMeters = 50.0;
+  static const _offRouteMeters = 80.0;
 
   final _live = LiveLocation();
   final _voice = VoiceChannel();
@@ -37,9 +64,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
   List<RouteStep> _steps = [];
   int _step = 0;
   int? _target;
+  int? _picked;
+  int _from = 0;
+  int? _roadFor;
+  int _roadId = 0;
+  bool _routing = false;
+  DateTime? _reroutedAt;
+  int? _held;
   int _km = 0;
   int _minutes = 0;
   int _routeToken = 0;
+  late final AnimationController _stopsAnim;
   double _heading = 0;
   double _zoom = 18;
   bool _moving = false;
@@ -54,6 +89,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
   @override
   void initState() {
     super.initState();
+    _from = _StopMemory.read(widget.eventId) ?? 0;
+    _stopsAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
     _live.watch(
       eventId: widget.eventId,
       onUpdate: (drivers) {
@@ -75,6 +115,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   @override
   void dispose() {
     _gps?.cancel();
+    _stopsAnim.dispose();
     _live.stop();
     _voice.leave();
     super.dispose();
@@ -128,7 +169,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
         ? (position.speed * 3.6).round()
         : 0;
     _live.send(me.dx, me.dy, speedKmh: speed);
-    final next = event == null ? null : _nextStop(event.places);
+    final next = event == null ? null : _desiredStop(event.places);
+    if (next != null) {
+      _StopMemory.write(widget.eventId, next);
+    }
     setState(() {
       _loading = false;
       if (_follow) {
@@ -136,9 +180,50 @@ class _NavigationScreenState extends State<NavigationScreen> {
         _aim(_firstPerson(me, close: false));
       }
     });
-    if (event != null && next != _target) {
+    if (event == null || _routing) {
+      return;
+    }
+    final loaded = _roadFor == -1 ? null : _roadFor;
+    final offRoute = next != null && next == loaded && _leftTheRoad(me);
+    final cooled =
+        _reroutedAt == null ||
+        DateTime.now().difference(_reroutedAt!) > const Duration(seconds: 30);
+    final holding =
+        _held != null &&
+        next == _held &&
+        _reroutedAt != null &&
+        DateTime.now().difference(_reroutedAt!) < const Duration(seconds: 20);
+    if (next != loaded && !holding) {
+      _loadLeg(event.places, next);
+    } else if (offRoute && cooled) {
+      _reroutedAt = DateTime.now();
       _loadLeg(event.places, next);
     }
+  }
+
+  void _toggleStops() {
+    if (_stopsAnim.status == AnimationStatus.forward ||
+        _stopsAnim.status == AnimationStatus.completed) {
+      _stopsAnim.reverse();
+    } else {
+      _stopsAnim.forward();
+    }
+  }
+
+  void _chooseStop(int index) {
+    final event = findEventById(widget.eventId);
+    if (event == null || index < 0 || index >= event.places.length) {
+      return;
+    }
+    _picked = index;
+    _from = index;
+    _StopMemory.write(widget.eventId, index);
+    _stopsAnim.reverse();
+    if (index == _roadFor && _road.isNotEmpty) {
+      setState(() => _target = index);
+      return;
+    }
+    _loadLeg(event.places, index);
   }
 
   void _updateHeading(Position position, Offset me) {
@@ -225,12 +310,24 @@ class _NavigationScreenState extends State<NavigationScreen> {
     });
   }
 
-  int? _nextStop(List<MapPlace> places) {
+  int? _desiredStop(List<MapPlace> places) {
     final me = _me;
     if (me == null) {
       return null;
     }
-    for (var i = 0; i < places.length; i++) {
+    final picked = _picked;
+    if (picked != null &&
+        picked >= 0 &&
+        picked < places.length &&
+        places[picked].isReal) {
+      final place = places[picked];
+      if (_meters(me.dx, me.dy, place.x, place.y) > _arriveMeters) {
+        return picked;
+      }
+      _picked = null;
+      _from = picked + 1;
+    }
+    for (var i = _from; i < places.length; i++) {
       final place = places[i];
       if (!place.isReal) {
         continue;
@@ -238,8 +335,24 @@ class _NavigationScreenState extends State<NavigationScreen> {
       if (_meters(me.dx, me.dy, place.x, place.y) > _arriveMeters) {
         return i;
       }
+      _from = i + 1;
     }
     return null;
+  }
+
+  /// True when the car has left the drawn line. Checked on GPS updates, and a
+  /// new route is requested at most once every 30 seconds. 
+  bool _leftTheRoad(Offset me) {
+    if (!_moving || _road.length < 2) {
+      return false;
+    }
+    for (final point in _road) {
+      if (_meters(me.dx, me.dy, point.latitude, point.longitude) <=
+          _offRouteMeters) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _advanceStep() {
@@ -264,11 +377,16 @@ class _NavigationScreenState extends State<NavigationScreen> {
   Future<void> _loadLeg(List<MapPlace> places, int? target) async {
     final me = _me;
     final token = ++_routeToken;
+    final previous = _roadFor;
+    _routing = true;
+    _roadFor = target ?? -1;
     if (me == null || target == null) {
-      if (mounted) {
+      _routing = false;
+      if (mounted && token == _routeToken) {
         setState(() {
           _target = null;
           _road = [];
+          _roadId += 1;
           _steps = [];
           _note = me == null ? _note : 'You are at the last stop.';
         });
@@ -311,6 +429,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
       }).where((step) => step.instruction.isNotEmpty).toList();
       setState(() {
         _road = road;
+        _roadId += 1;
+        _roadFor = target;
+        _held = null;
         _steps = steps;
         _step = 0;
         _km = (data['distanceKm'] as num?)?.toInt() ?? 0;
@@ -325,9 +446,20 @@ class _NavigationScreenState extends State<NavigationScreen> {
           _aim(_firstPerson(me, close: _zoom < 15));
         }
       });
-    } on ApiException catch (error) {
+    } catch (error) {
       if (mounted && token == _routeToken) {
-        setState(() => _note = error.message);
+        _roadFor = previous;
+        _held = target;
+        _reroutedAt = DateTime.now();
+        setState(() {
+          _note = error is ApiException
+              ? error.message
+              : 'Could not calculate the route.';
+        });
+      }
+    } finally {
+      if (token == _routeToken) {
+        _routing = false;
       }
     }
   }
@@ -529,6 +661,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
             child: Map(
               navigation: true,
               road: _road,
+              roadId: _roadId,
               pins: pins,
               driveCamera: _drive,
               driveToken: _driveToken,
@@ -543,17 +676,39 @@ class _NavigationScreenState extends State<NavigationScreen> {
               onCameraIdle: _onIdle,
             ),
           ),
-          if (maneuver.isNotEmpty)
+          if (maneuver.isNotEmpty || event.places.isNotEmpty)
             Positioned(
               left: 16,
               right: 16,
               top: 12,
-              child: _Banner(
-                distance: _note == null && !_loading ? distance : '',
-                title: maneuver,
-                detail: target == null
-                    ? ''
-                    : '${target.name}  ·  $_km km  ·  $_minutes min',
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _Banner(
+                    distance: _note == null && !_loading ? distance : '',
+                    title: maneuver,
+                    detail: target == null
+                        ? 'Choose a stop'
+                        : '${target.name}  ·  $_km km  ·  $_minutes min',
+                    onTap: _toggleStops,
+                    iconTurns: _stopsAnim,
+                  ),
+                  SizeTransition(
+                    sizeFactor: CurvedAnimation(
+                      parent: _stopsAnim,
+                      curve: Curves.easeOutCubic,
+                    ),
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _StopChooser(
+                        places: event.places,
+                        current: _target,
+                        onPick: _chooseStop,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           Positioned(
@@ -591,11 +746,15 @@ class _Banner extends StatelessWidget {
     required this.distance,
     required this.title,
     required this.detail,
+    required this.onTap,
+    required this.iconTurns,
   });
 
   final String distance;
   final String title;
   final String detail;
+  final VoidCallback onTap;
+  final Animation<double> iconTurns;
 
   @override
   Widget build(BuildContext context) {
@@ -605,19 +764,98 @@ class _Banner extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (distance.isNotEmpty)
-              Text(distance, style: Theme.of(context).textTheme.headlineMedium),
-            Text(title, style: Theme.of(context).textTheme.titleSmall),
-            if (detail.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(detail, style: Theme.of(context).textTheme.bodyMedium),
-            ],
-          ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (distance.isNotEmpty)
+                        Text(
+                          distance,
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                      Text(title, style: Theme.of(context).textTheme.titleSmall),
+                      if (detail.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          detail,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                RotationTransition(
+                  turns: Tween<double>(begin: 0, end: 0.5).animate(iconTurns),
+                  child: const Icon(Icons.expand_more, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StopChooser extends StatelessWidget {
+  const _StopChooser({
+    required this.places,
+    required this.current,
+    required this.onPick,
+  });
+
+  final List<MapPlace> places;
+  final int? current;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = <int>[
+      for (var i = 0; i < places.length; i++)
+        if (places[i].isReal) i,
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xF0000000),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 240),
+        child: ListView.separated(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          itemCount: stops.length,
+          separatorBuilder: (context, index) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final placeIndex = stops[index];
+            final place = places[placeIndex];
+            final selected = placeIndex == current;
+            return ListTile(
+              dense: true,
+              onTap: () => onPick(placeIndex),
+              leading: _StopPin(
+                number: '${placeIndex + 1}',
+                active: selected,
+              ),
+              title: Text(
+                place.name,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              trailing: selected
+                  ? const Icon(Icons.check, color: Color(0xFF3B82F6), size: 18)
+                  : null,
+            );
+          },
         ),
       ),
     );

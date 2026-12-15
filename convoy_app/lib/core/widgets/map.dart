@@ -52,6 +52,7 @@ class Map extends StatelessWidget {
     this.pins = const [],
     this.onRoute,
     this.road = const [],
+    this.roadId = 0,
     this.driveCamera,
     this.driveToken = 0,
     this.onCameraMove,
@@ -70,6 +71,9 @@ class Map extends StatelessWidget {
 
   /// Navigation draws this line itself, so the map does not request another route.
   final List<LatLng> road;
+
+  /// Bumps when [road] is replaced, so the map draws the new line.
+  final int roadId;
   final CameraPosition? driveCamera;
 
   /// Changes whenever navigation wants the camera to move, even back to the same spot.
@@ -111,6 +115,7 @@ class Map extends StatelessWidget {
         pins: pins,
         onRoute: onRoute,
         road: road,
+        roadId: roadId,
         driveCamera: driveCamera,
         driveToken: driveToken,
         onCameraMove: onCameraMove,
@@ -165,6 +170,7 @@ class _LiveMap extends StatefulWidget {
     required this.pins,
     this.onRoute,
     this.road = const [],
+    this.roadId = 0,
     this.driveCamera,
     this.driveToken = 0,
     this.onCameraMove,
@@ -179,6 +185,7 @@ class _LiveMap extends StatefulWidget {
   final List<MapPin> pins;
   final ValueChanged<RouteSummary>? onRoute;
   final List<LatLng> road;
+  final int roadId;
   final CameraPosition? driveCamera;
   final int driveToken;
   final void Function(CameraPosition position, bool fromUser)? onCameraMove;
@@ -359,7 +366,7 @@ class _LiveMapState extends State<_LiveMap> {
       polylines: {
         if (line.length >= 2)
           Polyline(
-            polylineId: const PolylineId('route'),
+            polylineId: PolylineId('route-${widget.roadId}'),
             points: line,
             color: const Color(0xFF3B82F6),
             width: 6,
